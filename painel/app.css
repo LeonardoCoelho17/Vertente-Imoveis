@@ -109,7 +109,7 @@ img { display: block; max-width: 100%; }
 .bloco--privado { border-style: dashed; border-color: var(--borda-2); background: #FCFBFA; }
 .grade { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px 16px; }
 .c2 { grid-column: span 2; } .c3 { grid-column: span 3; } .c4 { grid-column: span 4; } .c6 { grid-column: span 6; } .c8 { grid-column: span 8; } .c12 { grid-column: 1 / -1; }
-.campo { display: grid; gap: 6px; min-width: 0; }
+.campo { display: grid; gap: 6px; min-width: 0; align-content: start; }
 .campo > span { font-size: 13px; font-weight: 600; color: var(--texto-2); }
 .campo > span em { font-style: normal; font-weight: 400; color: var(--texto-3); }
 .campo input, .campo select, .campo textarea { width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid var(--borda-2); border-radius: 10px; background: #FDFCFB; }
