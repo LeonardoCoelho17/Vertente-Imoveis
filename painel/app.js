@@ -77,6 +77,13 @@ async function carregarLogo(id) {
   logoCache = { id, img };
   return img;
 }
+// Mesmo desenho da logo, todo em branco: logo escura some sobre as fotos.
+function emBranco(logo) {
+  const c = document.createElement('canvas'); c.width = logo.naturalWidth; c.height = logo.naturalHeight;
+  const x = c.getContext('2d'); x.drawImage(logo, 0, 0);
+  x.globalCompositeOperation = 'source-in'; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+  return c;
+}
 function desenharMarca(ctx, W, H, m, logo) {
   ctx.save();
   ctx.globalAlpha = m.opacidade;
@@ -95,7 +102,7 @@ function desenharMarca(ctx, W, H, m, logo) {
   if (m.posicao === 'inf-esq') { x = margem; y = H - h - margem; }
   if (m.tipo === 'logo' && logo) {
     ctx.shadowColor = 'rgba(0,0,0,.25)'; ctx.shadowBlur = Math.round(W * 0.004);
-    ctx.drawImage(logo, x, y, w, h);
+    ctx.drawImage(m.logoBranca ? emBranco(logo) : logo, x, y, w, h);
   } else {
     ctx.fillStyle = '#fff'; ctx.textBaseline = 'top';
     ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = Math.round(W * 0.006);
@@ -748,6 +755,7 @@ function telaConfig() {
             <label class="opcao"><input type="radio" name="mtipo" value="logo" ${c.marca.tipo === 'logo' ? 'checked' : ''}><span>Logo (PNG transparente)</span></label></div></div>
           <label class="campo c12" id="m-texto-c"><span>Texto</span><input data-m="texto" value="${esc(c.marca.texto)}" maxlength="30"></label>
           <div class="campo c12" id="m-logo-c"><span>Logo</span><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><label class="btn btn--contorno btn--pequeno">Enviar logo<input type="file" id="m-logo" accept="image/png,image/webp" hidden></label><small id="m-logo-st">${c.marca.logo ? 'Logo enviada.' : 'Use a versão branca, com fundo transparente.'}</small></div></div>
+          <label class="marcar c12" id="m-branca-c"><input type="checkbox" id="m-branca" ${c.marca.logoBranca ? 'checked' : ''}> Logo em branco (aparece melhor sobre as fotos)</label>
           <label class="campo c6"><span>Posição</span><select data-m="posicao"><option value="centro">Centro</option><option value="inf-dir">Canto inferior direito</option><option value="inf-esq">Canto inferior esquerdo</option></select></label>
           <label class="campo c6"><span>Opacidade <em id="m-op-v"></em></span><input type="range" class="faixa" data-m="opacidade" min="0.1" max="0.8" step="0.05" value="${c.marca.opacidade}"></label>
           <label class="campo c12"><span>Tamanho <em id="m-tam-v"></em></span><input type="range" class="faixa" data-m="tamanho" min="0.12" max="0.6" step="0.02" value="${c.marca.tamanho}"></label>
@@ -760,7 +768,7 @@ function telaConfig() {
   let amostra = null;
   const primeira = [...S.imoveis.values()].flatMap((i) => i.fotos || []).find((f) => f.original);
   const pintar = async () => {
-    $('#m-texto-c').hidden = c.marca.tipo === 'logo'; $('#m-logo-c').hidden = c.marca.tipo !== 'logo';
+    $('#m-texto-c').hidden = c.marca.tipo === 'logo'; $('#m-logo-c').hidden = $('#m-branca-c').hidden = c.marca.tipo !== 'logo';
     $('#m-op-v').textContent = Math.round(c.marca.opacidade * 100) + '%'; $('#m-tam-v').textContent = Math.round(c.marca.tamanho * 100) + '% da largura';
     const cv = $('#previa'); if (!cv) return; const ctx = cv.getContext('2d');
     if (amostra) { const k = Math.max(cv.width / amostra.width, cv.height / amostra.height); const w = amostra.width * k, h = amostra.height * k; ctx.drawImage(amostra, (cv.width - w) / 2, (cv.height - h) / 2, w, h); }
@@ -772,11 +780,20 @@ function telaConfig() {
   if (primeira) { const img = new Image(); img.onload = () => { amostra = img; pintar(); }; S.banco.fotos.baixar(primeira.original).then((b) => { img.src = URL.createObjectURL(b); }).catch(() => {}); }
   pintar();
   let mudouMarca = false;
-  const sujo = () => { $('#estado').textContent = 'Alterações não salvas'; };
+  // Fica sempre à mostra: a marca nova não troca sozinha as fotos já cadastradas.
+  const avisoRemarcar = () => {
+    const qtd = [...S.imoveis.values()].reduce((s, i) => s + (i.fotos || []).length, 0);
+    $('#m-aviso').innerHTML = !qtd ? '' : mudouMarca ? '<div class="aviso aviso--alerta" style="margin-top:16px"><div><p>Salve as configurações para poder reaplicar a marca nas fotos.</p></div></div>'
+      : `<div class="aviso aviso--alerta" style="margin-top:16px">${ico('alerta')}<div><p>Mudar a marca vale só para fotos novas. Para trocar nas fotos já cadastradas, reaplique e depois publique.</p><p><button type="button" class="btn btn--contorno btn--pequeno" id="remarcar-tudo" style="margin-top:6px">Reaplicar nas ${qtd} fotos</button></p></div></div>`;
+    $('#remarcar-tudo')?.addEventListener('click', remarcarTudo);
+  };
+  avisoRemarcar();
+  const sujo = () => { $('#estado').textContent = 'Alterações não salvas'; if (mudouMarca) avisoRemarcar(); };
   v.oninput = (e) => {
     const el = e.target;
     if (el.dataset.c) c[el.dataset.c] = el.value.trim();
     if (el.dataset.m) { c.marca[el.dataset.m] = el.type === 'range' ? Number(el.value) : el.value; mudouMarca = true; pintar(); }
+    if (el.id === 'm-branca') { c.marca.logoBranca = el.checked; mudouMarca = true; pintar(); }
     if (el.name === 'mtipo') { c.marca.tipo = el.value; mudouMarca = true; pintar(); }
     sujo();
   };
@@ -796,11 +813,7 @@ function telaConfig() {
       if (hook !== (S.publicacao.hook || '')) { const pub = { ...S.publicacao, hook }; await S.banco.salvarConfig('publicacao', pub); S.publicacao = pub; }
       S.config = clone(c); $('#estado').textContent = 'Salvo';
       toast('Configurações salvas.');
-      if (mudouMarca) {
-        const qtd = [...S.imoveis.values()].reduce((s, i) => s + (i.fotos || []).length, 0);
-        $('#m-aviso').innerHTML = qtd ? `<div class="aviso aviso--alerta" style="margin-top:16px">${ico('alerta')}<div><p>A nova marca vale para as próximas fotos. As ${qtd} fotos já cadastradas continuam com a marca antiga.</p><p><button class="btn btn--contorno btn--pequeno" id="remarcar-tudo" style="margin-top:6px">Reaplicar nas ${qtd} fotos</button></p></div></div>` : '';
-        $('#remarcar-tudo')?.addEventListener('click', remarcarTudo);
-      }
+      mudouMarca = false; avisoRemarcar();
     } catch (err) { toast(err.message); }
     finally { b.disabled = false; }
   });
