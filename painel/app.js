@@ -30,6 +30,11 @@ const ICONES = {
   contato: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>',
   sair: '<path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/>',
   voltar: '<path d="M15 6l-6 6 6 6"/>',
+  cama: '<path d="M3 18v-6h18v6M3 15h18M5 12V7h14v5M8 12V9.5h8V12"/>', suite: '<path d="M3 12h18v2a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5zM6 12V6a2 2 0 0 1 4 0M7 19l-1 2M17 19l1 2"/>',
+  banho: '<path d="M4 20V7a3 3 0 0 1 6 0M7 10a4 4 0 0 1 7-2.5zM12 13v.01M15 11v.01M14 16v.01M17 14v.01M16 19v.01M19 17v.01"/>', carro: '<path d="M4 16v-4l2-5h12l2 5v4zM4 12h16M6 16v2M18 16v2M7.5 14h.01M16.5 14h.01"/>',
+  terreno: '<path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/>', predio: '<path d="M6 21V4h12v17M4 21h16M10 8h.01M14 8h.01M10 12h.01M14 12h.01M10 21v-4h4v4"/>', imposto: '<path d="M4 9l8-5 8 5zM5 20h14M7 9v8M12 9v8M17 9v8"/>',
+  grade: '<rect x="4" y="4" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1"/>', lista: '<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>',
+  pontos: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/>', pessoa: '<circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>', cadeado: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   pino: '<path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>', planta: '<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 12h7M10 4v5M10 15v5M14 12h7"/>',
   cifrao: '<circle cx="12" cy="12" r="9"/><path d="M14.8 9.2C14.3 8.2 13.2 7.8 12 7.8c-1.6 0-2.9.8-2.9 2.1 0 2.9 5.9 1.3 5.9 4.2 0 1.3-1.3 2.1-3 2.1-1.4 0-2.5-.5-3-1.6M12 6v12"/>', megafone: '<path d="M4 10v4h3l9 4V6L7 10z"/><path d="M19 9.5v5M8 14l1 5h2.5l-1-4"/>',
@@ -215,7 +220,7 @@ async function rota() {
   if (!h.startsWith('#/imovel/') && h !== '#/novo') S.form = null;
   S.ocupado = false; document.body.classList.remove('cadastro');
   const v = $('#vista');
-  v.oninput = null;
+  v.oninput = v.onclick = null;
   if (!S.carregado) return;
   if (h === '#/novo') { marcarNav('#/novo'); return telaForm(null); }
   if (h.startsWith('#/imovel/')) { marcarNav('#/imoveis'); return telaForm(decodeURIComponent(h.slice(9))); }
@@ -227,42 +232,81 @@ async function rota() {
 }
 
 // ---------------------------------------------------------------- tela: lista
-const filtrosLista = { busca: '', status: '', negocio: '' };
+const filtrosLista = { busca: '', status: '', negocio: '', tipo: '', preco: '', quartos: '', suites: '', ordem: 'recentes' };
+const FAIXAS = {
+  venda: [[0, 3e5, 'Até R$ 300 mil'], [3e5, 6e5, 'R$ 300 mil a R$ 600 mil'], [6e5, 1e6, 'R$ 600 mil a R$ 1 milhão'], [1e6, 2e6, 'R$ 1 a 2 milhões'], [2e6, Infinity, 'Acima de R$ 2 milhões']],
+  locacao: [[0, 1500, 'Até R$ 1.500/mês'], [1500, 3000, 'R$ 1.500 a R$ 3.000/mês'], [3000, 6000, 'R$ 3.000 a R$ 6.000/mês'], [6000, Infinity, 'Acima de R$ 6.000/mês']]
+};
+const lembrar = { ler: () => { try { return localStorage.getItem('vertente-vista'); } catch (e) { return null; } }, gravar: (x) => { try { localStorage.setItem('vertente-vista', x); } catch (e) { /* só não lembra */ } } };
+let vistaLista = lembrar.ler() === 'lista' ? 'lista' : 'grade';
+
+function cartaoImovel(i) {
+  const n = i.fotos?.length || 0, capa = i.fotos?.[0], p = pendencias(i), semCom = SEM_COMODOS.includes(i.tipo); const e = i.endereco || {};
+  const inteiro = (v) => v == null ? '–' : num(v), area = (v) => v ? `${num(v)} m²` : 'não inf.', valor = (v) => v == null ? 'não inf.' : Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const dado = (icone, nome, v) => `<span title="${nome}">${ico(icone, 16)}<span class="so-leitor">${nome}: </span>${esc(v)}</span>`;
+  const preco = i.negocio === 'locacao' ? `<small>Aluguel</small>${i.precoLocacao ? moeda(i.precoLocacao) : 'A informar'}` : `${i.negocio === 'ambos' && i.precoLocacao ? `<small>Aluguel ${moeda(i.precoLocacao)}</small>` : ''}${i.preco ? moeda(i.preco) : 'A informar'}`;
+  const href = '#/imovel/' + encodeURIComponent(i.codigo);
+  return `<article class="icard" data-cartao="${esc(i.codigo)}" data-foto="0">
+    <div class="icard__foto">${capa ? `<img src="${blobUrl(capa.pequena || capa.marcada)}" alt="" loading="lazy">` : `<div class="icard__sem">${ico('foto', 30)}<span>Sem fotos</span></div>`}
+      <div class="icard__chips"><span>${esc(i.tipo || 'Sem tipo')}</span><span>${esc(NEGOCIO[i.negocio] || '')}</span></div>
+      <div class="icard__preco"><strong>${preco}</strong><span>Cód. ${esc(i.codigo)}</span></div>
+      ${n > 1 ? `<div class="icard__tracos" aria-hidden="true">${i.fotos.slice(0, 10).map((_, k) => `<i class="${k ? '' : 'on'}"></i>`).join('')}</div>` : ''}</div>
+    <a class="icard__abrir" href="${href}" aria-label="Abrir ${esc(i.titulo || 'imóvel')}, código ${esc(i.codigo)}"></a>
+    ${n > 1 ? `<button type="button" class="icard__seta icard__seta--esq" data-passa="-1" aria-label="Foto anterior">${ico('esq', 18)}</button><button type="button" class="icard__seta icard__seta--dir" data-passa="1" aria-label="Próxima foto">${ico('dir', 18)}</button>` : ''}
+    <details class="icard__menu"><summary aria-label="Mais opções do imóvel ${esc(i.codigo)}">${ico('pontos', 18)}</summary><div><a href="${href}">Editar imóvel</a>${i.status === 'ativo' && i.publicar?.site ? `<a href="${esc(urlNoSite(i))}" target="_blank" rel="noopener">Ver no site</a><button type="button" data-copiar>Copiar link</button>` : ''}</div></details>
+    <div class="icard__corpo"><div class="icard__nome"><h2>${esc(i.bairro || 'Sem bairro')}</h2><span class="etiqueta st-${esc(i.status)}">${esc(STATUS[i.status] || i.status)}</span></div>
+      <p class="icard__local">${ico('pino', 15)}<span>${esc([`${e.cidade || 'Teresópolis'} - ${e.uf || 'RJ'}`, e.condominioNome].filter(Boolean).join(' · '))}</span></p>
+      <div class="icard__comodos">${semCom ? '' : dado('cama', 'Quartos', inteiro(i.quartos)) + dado('suite', 'Suítes', inteiro(i.suites)) + dado('banho', 'Banheiros', inteiro(i.banheiros)) + dado('carro', 'Vagas', inteiro(i.vagas))}</div>
+      <div class="icard__medidas">${dado('terreno', 'Área total', area(i.areaTotal))}${dado('planta', 'Área privativa', area(i.area))}${dado('imposto', 'IPTU', valor(i.iptu))}${dado('predio', 'Condomínio', valor(i.condominio))}</div></div>
+    <footer class="icard__pe"><span class="icard__captador">${ico('pessoa', 16)}<span>${esc(i.captacao?.captador || 'Sem captador')}</span></span>
+      <span class="canais"><span class="canal ${i.status === 'ativo' && i.publicar?.site ? 'canal--on' : ''}">Site</span><span class="canal ${i.status === 'ativo' && i.publicar?.portais ? 'canal--on' : ''}">Portais</span></span>
+      ${p.length ? `<span class="pend" title="${esc(p.join(' · '))}">${p.length} ${p.length === 1 ? 'pendência' : 'pendências'}</span>` : '<span class="icard__ok">Completo</span>'}</footer></article>`;
+}
+
 function telaLista() {
   const v = $('#vista');
   const todos = [...S.imoveis.values()];
   const ativos = todos.filter((i) => i.status === 'ativo');
+  const F = filtrosLista;
+  const pilula = (id, rotulo, itens) => `<select class="pilula ${F[id] ? 'pilula--on' : ''}" data-filtro="${id}" aria-label="${rotulo}"><option value="">${rotulo}</option>${itens.map(([k, t]) => `<option value="${esc(k)}" ${String(F[id]) === String(k) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
+  const mais = [1, 2, 3, 4].map((n) => [n, `${n} ou mais`]);
+  const pintarFiltros = () => {
+    $('#filtros').innerHTML = pilula('negocio', 'Operação', [['venda', 'Venda'], ['locacao', 'Locação']]) + pilula('tipo', 'Tipo', Object.keys(TIPOS).map((x) => [x, x])) +
+      pilula('preco', F.negocio === 'locacao' ? 'Aluguel' : 'Preço de venda', FAIXAS[F.negocio === 'locacao' ? 'locacao' : 'venda'].map((f, k) => [k, f[2]])) + pilula('quartos', 'Quartos', mais) + pilula('suites', 'Suítes', mais) + pilula('status', 'Status', Object.entries(STATUS)) +
+      (['negocio', 'tipo', 'preco', 'quartos', 'suites', 'status'].some((k) => F[k] !== '') ? '<button type="button" class="btn btn--texto btn--pequeno" id="limpar">Limpar filtros</button>' : '') +
+      `<select class="pilula pilula--ordem" data-filtro="ordem" aria-label="Ordenar">${[['recentes', 'Mais recentes'], ['maior', 'Maior valor'], ['menor', 'Menor valor']].map(([k, t]) => `<option value="${k}" ${F.ordem === k ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
+  };
   v.innerHTML = `
     <div class="topo-mobile">Vertente</div>
-    <header class="cabeca">
-      <div><h1>Imóveis</h1><p>Carteira da Vertente. Clique em um imóvel para editar.</p></div>
-      <div class="cabeca__acoes"><a class="btn btn--vinho" href="#/novo">${ico('mais', 18)} Novo imóvel</a></div>
+    <header class="barra-imoveis">
+      <div class="barra-imoveis__titulo"><h1>Imóveis</h1><span id="conta"></span></div>
+      <input type="search" class="campo-linha" id="f-busca" placeholder="Buscar por código, título, bairro ou condomínio" value="${esc(F.busca)}" aria-label="Buscar">
+      <div class="alterna" role="group" aria-label="Modo de ver">${[['grade', 'Grade'], ['lista', 'Lista']].map(([k, t]) => `<button type="button" data-vista="${k}" aria-pressed="${vistaLista === k}">${ico(k, 17)} ${t}</button>`).join('')}</div>
+      <a class="btn btn--vinho" href="#/novo">${ico('mais', 18)} Novo imóvel</a>
     </header>
-    <div class="resumo">
-      <div class="cartao"><strong>${todos.length}</strong><span>cadastrados</span></div>
-      <div class="cartao"><strong>${ativos.length}</strong><span>ativos</span></div>
-      <div class="cartao"><strong>${ativos.filter((i) => i.publicar?.site).length}</strong><span>no site</span></div>
-      <div class="cartao"><strong>${ativos.filter((i) => i.publicar?.portais).length}</strong><span>nos portais</span></div>
-    </div>
-    <div class="filtros">
-      <input type="search" class="campo-linha" id="f-busca" placeholder="Buscar por código, título ou bairro" value="${esc(filtrosLista.busca)}" aria-label="Buscar">
-      <select class="campo-linha" id="f-status" aria-label="Status"><option value="">Todos os status</option>${Object.entries(STATUS).map(([k, t]) => `<option value="${k}" ${filtrosLista.status === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
-      <select class="campo-linha" id="f-negocio" aria-label="Negócio"><option value="">Venda e locação</option>${Object.entries(NEGOCIO).map(([k, t]) => `<option value="${k}" ${filtrosLista.negocio === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
-    </div>
-    <div class="cartao" id="lista"></div>`;
+    <div class="filtros filtros--pilulas" id="filtros"></div>
+    <p class="barra-imoveis__resumo">${ativos.length} ${ativos.length === 1 ? 'ativo' : 'ativos'} · ${ativos.filter((i) => i.publicar?.site).length} no site · ${ativos.filter((i) => i.publicar?.portais).length} nos portais</p>
+    <div id="lista"></div>`;
+  const precoDe = (i) => (F.negocio === 'locacao' || i.negocio === 'locacao' ? i.precoLocacao : i.preco) || 0;
   const pintar = () => {
-    const b = slug(filtrosLista.busca);
+    const b = slug(F.busca); const faixa = F.preco === '' ? null : FAIXAS[F.negocio === 'locacao' ? 'locacao' : 'venda'][F.preco];
+    const naFaixa = (i) => { const x = F.negocio === 'locacao' ? i.precoLocacao : i.negocio === 'locacao' ? null : i.preco; return x && x > faixa[0] && x <= faixa[1]; };
+    const recente = (a, z) => String(z.atualizadoEm || '').localeCompare(String(a.atualizadoEm || ''));
     const lista = todos
-      .filter((i) => !filtrosLista.status || i.status === filtrosLista.status)
-      .filter((i) => !filtrosLista.negocio || i.negocio === filtrosLista.negocio)
-      .filter((i) => !b || slug(`${i.codigo} ${i.titulo} ${i.bairro}`).includes(b))
-      .sort((a, z) => String(z.atualizadoEm || '').localeCompare(String(a.atualizadoEm || '')));
+      .filter((i) => (!F.status || i.status === F.status) && (!F.negocio || i.negocio === F.negocio || i.negocio === 'ambos') && (!F.tipo || i.tipo === F.tipo))
+      .filter((i) => (!faixa || naFaixa(i)) && (!F.quartos || i.quartos >= F.quartos) && (!F.suites || i.suites >= F.suites))
+      .filter((i) => !b || slug(`${i.codigo} ${i.titulo} ${i.bairro} ${i.endereco?.condominioNome || ''}`).includes(b))
+      // Sem valor vai sempre para o fim.
+      .sort((a, z) => F.ordem === 'recentes' ? recente(a, z) : (!precoDe(a) - !precoDe(z)) || (F.ordem === 'maior' ? precoDe(z) - precoDe(a) : precoDe(a) - precoDe(z)) || recente(a, z));
+    $('#conta').textContent = lista.length === todos.length ? todos.length : `${lista.length} de ${todos.length}`;
+    $('#lista').className = vistaLista === 'lista' || !lista.length ? 'cartao' : 'grade-imoveis';
     if (!todos.length) {
       $('#lista').innerHTML = `<div class="vazio">${ico('casa', 36)}<h2>Nenhum imóvel cadastrado</h2><p>Comece pelo primeiro imóvel captado.</p><a class="btn btn--vinho" href="#/novo">Cadastrar imóvel</a> <button type="button" class="btn btn--contorno" id="trazer">Trazer o imóvel 412651</button></div>`;
       $('#trazer').addEventListener('click', trazerInicial);
       return;
     }
     if (!lista.length) { $('#lista').innerHTML = `<div class="vazio"><h2>Nada encontrado</h2><p>Ajuste a busca ou os filtros.</p></div>`; return; }
+    if (vistaLista === 'grade') { $('#lista').innerHTML = lista.map(cartaoImovel).join(''); return; }
     $('#lista').innerHTML = `<table class="tabela"><thead><tr><th>Imóvel</th><th>Valor</th><th>Status</th><th>Publicado em</th><th>Pendências</th><th>Atualizado</th></tr></thead><tbody>
       ${lista.map((i) => {
         const capa = i.fotos?.[0];
@@ -278,10 +322,23 @@ function telaLista() {
           <td class="col-atual item__sub">${esc(quando(i.atualizadoEm))}</td></tr>`;
       }).join('')}</tbody></table>`;
   };
-  pintar();
-  $('#f-busca').addEventListener('input', (e) => { filtrosLista.busca = e.target.value; pintar(); });
-  $('#f-status').addEventListener('change', (e) => { filtrosLista.status = e.target.value; pintar(); });
-  $('#f-negocio').addEventListener('change', (e) => { filtrosLista.negocio = e.target.value; pintar(); });
+  pintarFiltros(); pintar();
+  $('#f-busca').addEventListener('input', (e) => { F.busca = e.target.value; pintar(); });
+  $('#filtros').addEventListener('change', (e) => { const k = e.target.dataset.filtro; if (!k) return; F[k] = e.target.value; if (k === 'negocio') F.preco = ''; pintarFiltros(); $(`[data-filtro="${k}"]`).focus(); pintar(); });
+  $('#filtros').addEventListener('click', (e) => { if (e.target.id !== 'limpar') return; Object.assign(F, { status: '', negocio: '', tipo: '', preco: '', quartos: '', suites: '' }); pintarFiltros(); pintar(); });
+  $('.alterna').addEventListener('click', (e) => { const b = e.target.closest('[data-vista]'); if (!b) return; vistaLista = b.dataset.vista; lembrar.gravar(vistaLista); $$('[data-vista]').forEach((x) => x.setAttribute('aria-pressed', x === b)); pintar(); });
+  $('#lista').addEventListener('click', async (e) => {
+    const c = e.target.closest('[data-cartao]'); if (!c) return; const i = S.imoveis.get(c.dataset.cartao);
+    const passa = e.target.closest('[data-passa]');
+    if (passa) {
+      const n = i.fotos.length, k = (Number(c.dataset.foto) + Number(passa.dataset.passa) + n) % n; c.dataset.foto = k;
+      $('.icard__foto img', c).src = blobUrl(i.fotos[k].pequena || i.fotos[k].marcada);
+      const tr = $$('.icard__tracos i', c); tr.forEach((x, y) => x.classList.toggle('on', y === Math.min(k, tr.length - 1)));
+    }
+    if (e.target.closest('[data-copiar]')) { try { await navigator.clipboard.writeText(urlNoSite(i)); toast('Link copiado.'); } catch (err) { toast(urlNoSite(i), 8000); } $('.icard__menu', c).open = false; }
+  });
+  // Um menu aberto por vez; clicar fora fecha.
+  v.onclick = (e) => $$('.icard__menu[open]').forEach((m) => { if (!m.contains(e.target)) m.open = false; });
   $('#lista').addEventListener('click', (e) => { const tr = e.target.closest('tr[data-cod]'); if (tr) location.hash = '#/imovel/' + encodeURIComponent(tr.dataset.cod); });
   $('#lista').addEventListener('keydown', (e) => { const tr = e.target.closest('tr[data-cod]'); if (tr && e.key === 'Enter') location.hash = '#/imovel/' + encodeURIComponent(tr.dataset.cod); });
 }

@@ -444,3 +444,72 @@ body.cadastro .principal { padding: 0; }
   .escolha--arte small { display: none; }
   .escolha__texto { padding: 12px 6px; font-size: 14px; overflow-wrap: anywhere; } .escolha__texto small { font-size: 12px; }
 }
+
+/* Imóveis: grade de cartões */
+.so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.barra-imoveis { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+.barra-imoveis__titulo { display: flex; align-items: center; gap: 10px; }
+.barra-imoveis h1 { margin: 0; font-family: var(--titulo); font-size: 24px; font-weight: 600; }
+.barra-imoveis__titulo span { padding: 3px 12px; border: 1px solid var(--borda-2); border-radius: 999px; background: #fff; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.barra-imoveis .campo-linha { flex: 1; min-width: 160px; border-radius: 999px; padding: 0 18px; }
+.barra-imoveis__resumo { margin: 0 0 14px; font-size: 13px; color: var(--texto-3); }
+.alterna { display: flex; padding: 4px; border-radius: 999px; background: #EFEAE6; }
+.alterna button { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 14px; border: 0; border-radius: 999px; background: none; font-size: 14px; font-weight: 500; color: var(--texto-2); cursor: pointer; }
+.alterna button[aria-pressed="true"] { background: #fff; color: var(--vinho); font-weight: 600; box-shadow: 0 1px 3px rgba(28,20,22,.12); }
+.filtros--pilulas { gap: 8px; margin-bottom: 10px; align-items: center; }
+.pilula { min-height: 36px; max-width: 220px; padding: 0 12px; border: 1px solid var(--borda-2); border-radius: 999px; background: #fff; font-size: 14px; font-weight: 500; cursor: pointer; }
+.pilula--on { border-color: var(--vinho); color: var(--vinho); background: #FBF4F5; }
+.pilula--ordem { margin-left: auto; }
+.grade-imoveis { display: grid; grid-template-columns: repeat(auto-fill, minmax(258px, 1fr)); gap: 18px; }
+.icard { position: relative; display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--borda); border-radius: 16px; background: #fff; box-shadow: var(--sombra); transition: box-shadow .15s, transform .15s; }
+.icard:hover { box-shadow: 0 10px 30px rgba(28,20,22,.14); transform: translateY(-2px); }
+.icard:has(.icard__menu[open]) { z-index: 3; }
+.icard__foto { position: relative; height: 172px; border-radius: 15px 15px 0 0; overflow: hidden; background: var(--fundo); color: #fff; }
+.icard__foto img { width: 100%; height: 100%; object-fit: cover; }
+.icard__foto::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(28,20,22,.4), transparent 38%, transparent 45%, rgba(28,20,22,.82)); }
+.icard__sem { display: grid; place-content: center; justify-items: center; gap: 4px; height: 100%; color: var(--texto-3); font-size: 13px; }
+.icard__foto:has(.icard__sem)::after { background: linear-gradient(transparent 45%, rgba(28,20,22,.7)); }
+.principal:focus { outline: 0; }
+.icard__sem svg { margin-top: -20px; }
+.icard__chips { position: absolute; z-index: 1; inset: 10px 48px auto 10px; display: flex; flex-wrap: wrap; gap: 4px 6px; }
+.icard__chips span, .icard__preco > span { padding: 2px 9px; border-radius: 8px; background: rgba(28,20,22,.72); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.icard__chips span + span { background: var(--vinho); }
+.icard__preco { position: absolute; z-index: 1; inset: auto 12px 16px; display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; }
+.icard__preco strong { font-family: var(--titulo); font-size: 20px; font-weight: 600; line-height: 1.2; }
+.icard__preco small { display: block; font: 600 12px/1.4 var(--corpo); }
+.icard__tracos { position: absolute; z-index: 1; inset: auto 12px 7px; display: flex; gap: 4px; }
+.icard__tracos i { flex: 1; height: 2px; border-radius: 2px; background: rgba(255,255,255,.4); }
+.icard__tracos i.on { background: #fff; }
+.icard__abrir { position: absolute; inset: 0; z-index: 1; border-radius: 16px; }
+.icard__seta { position: absolute; z-index: 2; top: 68px; display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 50%; background: rgba(255,255,255,.92); color: var(--texto); cursor: pointer; opacity: 0; transition: opacity .15s; }
+.icard:hover .icard__seta, .icard__seta:focus-visible { opacity: 1; }
+.icard__seta--esq { left: 10px; } .icard__seta--dir { right: 10px; }
+.icard__menu { position: absolute; z-index: 3; top: 8px; right: 8px; }
+.icard__menu summary { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: rgba(28,20,22,.72); color: #fff; list-style: none; cursor: pointer; }
+.icard__menu summary::-webkit-details-marker { display: none; }
+.icard__menu div { position: absolute; right: 0; top: 38px; display: grid; min-width: 160px; padding: 6px; border: 1px solid var(--borda); border-radius: 12px; background: #fff; box-shadow: 0 12px 34px rgba(28,20,22,.2); }
+.icard__menu a, .icard__menu button { padding: 9px 12px; border: 0; border-radius: 8px; background: none; font-size: 14px; text-align: left; text-decoration: none; color: var(--texto); cursor: pointer; }
+.icard__menu a:hover, .icard__menu button:hover { background: var(--fundo); color: var(--vinho); }
+.icard__corpo { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 8px; padding: 12px 14px; }
+.icard__nome { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.icard__nome h2 { margin: 0; font-size: 16px; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.icard__local { display: flex; align-items: center; gap: 5px; margin: -4px 0 0; font-size: 13px; color: var(--texto-3); }
+.icard__local span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .icard__local svg { flex: none; }
+.icard__comodos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.icard__comodos:empty { display: none; }
+.icard__comodos > span { display: flex; align-items: center; justify-content: center; gap: 7px; padding: 4px; border: 1px solid var(--borda); border-radius: 9px; font-size: 14px; font-weight: 600; }
+.icard__comodos svg, .icard__medidas svg { flex: none; color: var(--texto-3); }
+.icard__medidas { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; padding: 7px 10px; border-radius: 9px; background: var(--fundo); font-size: 13px; color: var(--texto-2); }
+.icard__medidas > span { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.icard__pe { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--borda); font-size: 13px; }
+.icard__captador { flex: 1 0 100%; min-width: 0; display: flex; align-items: center; gap: 5px; color: var(--texto-2); }
+.icard__captador > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .icard__captador svg { flex: none; }
+.icard__pe .canais { flex-wrap: nowrap; }
+.icard__ok { font-size: 12px; font-weight: 600; color: var(--ok); }
+@media (hover: none) { .icard__seta { opacity: 1; } }
+@media (max-width: 1100px) { .barra-imoveis { flex-wrap: wrap; } .barra-imoveis .campo-linha { order: 5; flex-basis: 100%; } .alterna { margin-left: auto; } }
+@media (max-width: 820px) {
+  .alterna button { padding: 0 10px; font-size: 13px; } .barra-imoveis { gap: 10px; } .barra-imoveis > .btn { width: 100%; order: 4; }
+  .filtros--pilulas { flex-wrap: nowrap; overflow-x: auto; margin: 0 -16px 10px; padding: 2px 16px; } .filtros--pilulas > * { flex: none; } .pilula--ordem { margin-left: 0; }
+  .grade-imoveis { grid-template-columns: minmax(0, 1fr); } .icard__foto { height: 200px; } .icard__seta { top: 82px; width: 38px; height: 38px; }
+}
