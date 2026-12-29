@@ -1,6 +1,6 @@
 // Vertente — Gestão de imóveis
 // Cadastro, fotos com marca d'água, contatos do site e publicação.
-import { STATUS, NEGOCIO, TIPOS, SEM_COMODOS, CARACTERISTICAS, slug, caminhoImovel } from './comum/referencia.js';
+import { STATUS, NEGOCIO, TIPOS, COMERCIAIS, SEM_COMODOS, CARACTERISTICAS, slug, caminhoImovel } from './comum/referencia.js';
 import { IMOVEL_INICIAL, FOTOS_INICIAIS } from './imovel-inicial.js';
 
 // ---------------------------------------------------------------- utilidades
@@ -30,6 +30,9 @@ const ICONES = {
   contato: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>',
   sair: '<path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/>',
   voltar: '<path d="M15 6l-6 6 6 6"/>',
+  x: '<path d="M6 6l12 12M18 6L6 18"/>', cadeado: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  pino: '<path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>', planta: '<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 12h7M10 4v5M10 15v5M14 12h7"/>',
+  cifrao: '<circle cx="12" cy="12" r="9"/><path d="M14.8 9.2C14.3 8.2 13.2 7.8 12 7.8c-1.6 0-2.9.8-2.9 2.1 0 2.9 5.9 1.3 5.9 4.2 0 1.3-1.3 2.1-3 2.1-1.4 0-2.5-.5-3-1.6M12 6v12"/>', megafone: '<path d="M4 10v4h3l9 4V6L7 10z"/><path d="M19 9.5v5M8 14l1 5h2.5l-1-4"/>',
   pacote: '<path d="M21 8l-9-5-9 5 9 5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/>'
 };
 const ico = (n, t = 20) => `<svg width="${t}" height="${t}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES[n]}</svg>`;
@@ -49,21 +52,36 @@ const CONFIG_PADRAO = {
 const S = { banco: null, imoveis: new Map(), leads: [], equipe: [], publicacao: {}, config: clone(CONFIG_PADRAO), carregado: false, form: null, uploadsSessao: new Set() };
 
 // ---------------------------------------------------------------- pendências
-function pendencias(i, cfg = S.config) {
-  const p = [];
-  if (!i.titulo) p.push('Sem título');
-  if (i.iptu && !i.iptuPeriodo) p.push('IPTU anual ou mensal?');
-  if (!i.bairro) p.push('Sem bairro');
-  if (i.negocio !== 'locacao' && !i.preco) p.push('Sem valor de venda');
-  if (i.negocio !== 'venda' && !i.precoLocacao) p.push('Sem valor de aluguel');
-  if (!i.fotos || !i.fotos.length) p.push('Sem fotos');
-  else if (i.fotos.some((f) => !f.marcada)) p.push('Fotos sem marca d’água');
-  if (!i.descricao || i.descricao.trim().length < 80) p.push('Descrição curta');
-  if (i.publicar?.portais) {
-    if (!i.endereco?.cep) p.push('CEP (exigido pelos portais)');
-    if ((i.fotos || []).length < 5) p.push('Menos de 5 fotos para os portais');
-  }
+// Cada falta diz a etapa do cadastro (0 a 5) e o campo onde se resolve.
+function faltas(i) {
+  const p = []; const falta = (texto, etapa, onde) => p.push({ texto, etapa, onde });
+  if (!i.tipo) falta('Tipo do imóvel', 0, '#p-tipo');
+  if (!i.negocio) falta('Venda ou locação', 0, '#p-negocio');
+  if (!i.bairro) falta('Sem bairro', 1, '#f-bairro');
+  if (i.publicar?.portais && !i.endereco?.cep) falta('CEP (exigido pelos portais)', 1, '#f-endereco-cep');
+  if (i.negocio !== 'locacao' && !i.preco) falta('Sem valor de venda', 3, '#f-preco');
+  if (i.negocio && i.negocio !== 'venda' && !i.precoLocacao) falta('Sem valor de aluguel', 3, '#f-precoLocacao');
+  if (i.iptu && !i.iptuPeriodo) falta('IPTU anual ou mensal?', 3, '#f-iptuPeriodo');
+  if (!i.fotos || !i.fotos.length) falta('Sem fotos', 4, '#solta');
+  else if (i.fotos.some((f) => !f.marcada)) falta('Fotos sem marca d’água', 4, '#aplicar-marca');
+  if (i.publicar?.portais && (i.fotos || []).length < 5) falta('Menos de 5 fotos para os portais', 4, '#solta');
+  if (!i.titulo) falta('Sem título', 5, '#f-titulo');
+  if (!i.descricao || i.descricao.trim().length < 80) falta('Descrição curta', 5, '#f-descricao');
   return p;
+}
+const pendencias = (i) => faltas(i).map((f) => f.texto);
+// Nota interna do anúncio, de 0 a 100. É um critério nosso, não dos portais.
+function qualidade(i) {
+  const semCom = SEM_COMODOS.includes(i.tipo); const n = (i.fotos || []).length;
+  const itens = [
+    [20, n >= 10, `Chegar a 10 fotos (${n}/10)`, 4, '#solta'], [16, (i.descricao || '').trim().length >= 300, 'Descrição com 300 caracteres ou mais', 5, '#f-descricao'],
+    [8, (i.titulo || '').trim().length >= 20, 'Título com 20 caracteres ou mais', 5, '#f-titulo'], [8, !!(i.negocio === 'locacao' ? i.precoLocacao : i.preco), 'Informar o valor', 3, i.negocio === 'locacao' ? '#f-precoLocacao' : '#f-preco'],
+    [8, !!(i.area || i.areaTotal), 'Informar a área', 2, '#f-area'], !semCom && [8, i.quartos != null && i.banheiros != null || (COMERCIAIS.includes(i.tipo) && i.banheiros != null), COMERCIAIS.includes(i.tipo) ? 'Informar banheiros' : 'Informar quartos e banheiros', 2, COMERCIAIS.includes(i.tipo) ? '#f-banheiros' : '#f-quartos'],
+    [8, (i.caracteristicas || []).length >= 5, 'Marcar 5 características', 2, '[name=car]'], [6, !!i.bairro, 'Informar o bairro', 1, '#f-bairro'], [6, !!i.video, 'Incluir um vídeo', 5, '#f-video'],
+    !semCom && [4, i.vagas != null, 'Informar as vagas', 2, '#f-vagas'], [4, !!i.endereco?.cep, 'Informar o CEP', 1, '#f-endereco-cep'], [4, i.iptu != null, 'Informar o IPTU', 3, '#f-iptu']].filter(Boolean);
+  const total = itens.reduce((a, x) => a + x[0], 0); const pts = (v) => Math.round(v / total * 100);
+  return { nota: pts(itens.reduce((a, x) => a + (x[1] ? x[0] : 0), 0)), feitos: itens.filter((x) => x[1]).length, total: itens.length,
+    sugestoes: itens.filter((x) => !x[1]).sort((a, z) => z[0] - a[0]).map(([v, , texto, etapa, onde]) => ({ pontos: pts(v), texto, etapa, onde })) };
 }
 
 // ---------------------------------------------------------------- marca d'água
@@ -195,7 +213,7 @@ async function rota() {
     await descartarUploads();
   }
   if (!h.startsWith('#/imovel/') && h !== '#/novo') S.form = null;
-  S.ocupado = false;
+  S.ocupado = false; document.body.classList.remove('cadastro');
   const v = $('#vista');
   v.oninput = null;
   if (!S.carregado) return;
@@ -309,6 +327,7 @@ const campo = (nome, rotulo, extra = {}) => {
   let ctrl;
   if (opcoes) ctrl = `<select id="${id}" data-campo="${nome}" ${attrs}>${opcoes.map((o) => Array.isArray(o) ? `<option value="${esc(o[0])}">${esc(o[1])}</option>` : `<option>${esc(o)}</option>`).join('')}</select>`;
   else if (tipo === 'textarea') ctrl = `<textarea id="${id}" data-campo="${nome}" placeholder="${esc(ph)}" ${attrs}></textarea>`;
+  else if (tipo === 'dinheiro') ctrl = `<input id="${id}" type="text" inputmode="decimal" autocomplete="off" data-dinheiro data-campo="${nome}" placeholder="${esc(ph)}" ${attrs}>`;
   else ctrl = `<input id="${id}" type="${tipo}" data-campo="${nome}" placeholder="${esc(ph)}" ${tipo === 'number' ? 'inputmode="decimal" step="any" min="0"' : ''} ${attrs}>`;
   if (prefixo) ctrl = `<div class="prefixo" data-prefixo="${esc(prefixo)}">${ctrl}</div>`;
   return `<label class="campo ${cls}" for="${id}"><span>${esc(rotulo)}${req ? '' : ''}${extra.opcional ? ' <em>(opcional)</em>' : ''}</span>${ctrl}${ajuda ? `<small>${esc(ajuda)}</small>` : ''}<span class="campo__erro" hidden></span></label>`;
@@ -316,6 +335,40 @@ const campo = (nome, rotulo, extra = {}) => {
 const obter = (o, caminho) => caminho.split('.').reduce((a, k) => a?.[k], o);
 const definir = (o, caminho, v) => { const ks = caminho.split('.'); const ult = ks.pop(); const alvo = ks.reduce((a, k) => (a[k] ??= {}), o); alvo[ult] = v; };
 const NUMERICOS = new Set(['preco', 'precoLocacao', 'condominio', 'iptu', 'area', 'areaTotal', 'quartos', 'suites', 'banheiros', 'vagas', 'vagasCobertas', 'anoConstrucao', 'captacao.comissao']);
+
+// Dinheiro no jeito brasileiro: o ponto separa milhares e a vírgula, centavos.
+const textoDinheiro = (t) => { const [int, ...dec] = String(t).replace(/[^\d,]/g, '').split(','); const n = int.replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+$)/g, '.'); return dec.length ? `${n || '0'},${dec.join('').slice(0, 2)}` : n; };
+const lerDinheiro = (t) => { const n = String(t).replace(/\./g, '').replace(',', '.'); return n === '' ? null : Number(n); };
+function mascararDinheiro(el) {
+  const direita = el.value.slice(el.selectionEnd).replace(/[^\d,]/g, '').length;
+  el.value = textoDinheiro(el.value);
+  let k = el.value.length; for (let n = direita; n > 0 && k > 0; k--) if (el.value[k - 1] !== '.') n--;
+  if (document.activeElement === el) el.setSelectionRange(k, k);
+}
+const reais = (v) => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const comissaoDe = (i) => Math.round(i.preco * i.captacao.comissao) / 100;
+const CATEGORIAS = {
+  residencial: ['Residencial', 'Para morar: casas, apartamentos e terrenos', Object.keys(TIPOS).filter((x) => !COMERCIAIS.includes(x) && !/^Sítio/.test(x))],
+  comercial: ['Comercial', 'Para negócios: salas, lojas e galpões', COMERCIAIS],
+  rural: ['Rural', 'No campo: sítios e chácaras', Object.keys(TIPOS).filter((x) => /^Sítio/.test(x))]
+};
+const categoriaDe = (tipo) => Object.keys(CATEGORIAS).find((c) => CATEGORIAS[c][2].includes(tipo)) || '';
+const OPERACOES = { venda: 'O imóvel está à venda', locacao: 'O imóvel é para alugar', ambos: 'Pode vender ou alugar' };
+const ILUSTRA = {
+  residencial: '<path d="M22 84h116" stroke="#D9CEC6" stroke-width="3"/><path d="M36 46h88v38H36z" fill="#F3E3DC"/><path d="M104 18h9v18h-9z" fill="#2E020B"/><path d="M80 12L26 47h108z" fill="#8A2F40"/><circle cx="80" cy="34" r="5" fill="#F7F4F1"/><path d="M72 84V64a8 8 0 0 1 16 0v20z" fill="#490312"/><path d="M44 56h18v15H44zM98 56h18v15H98z" fill="#fff" stroke="#B98A3C" stroke-width="2.5"/><path d="M53 56v15M107 56v15" stroke="#B98A3C" stroke-width="2"/>',
+  comercial: '<path d="M22 84h116" stroke="#D9CEC6" stroke-width="3"/><path d="M34 20h92v64H34z" fill="#F3E3DC"/><path d="M30 14h100v7H30z" fill="#2E020B"/><path d="M56 25h48v9H56z" fill="#fff"/><path d="M34 40h92v8H34z" fill="#490312"/><path d="M34 48h92v3a7.67 7.67 0 0 1-15.33 0 7.67 7.67 0 0 1-15.34 0 7.67 7.67 0 0 1-15.33 0 7.67 7.67 0 0 1-15.33 0 7.67 7.67 0 0 1-15.34 0A7.67 7.67 0 0 1 34 51z" fill="#8A2F40"/><path d="M42 63h26v16H42zM92 63h26v16H92z" fill="#B98A3C"/><path d="M73 62h14v22H73z" fill="#490312"/>',
+  rural: '<path d="M22 84h116" stroke="#D9CEC6" stroke-width="3"/><path d="M46 84V42l14-20 20-10 20 10 14 20v42z" fill="#8A2F40"/><path d="M42 44l16-24 22-11 22 11 16 24" fill="none" stroke="#2E020B" stroke-width="5" stroke-linejoin="round"/><path d="M73 30h14v13H73z" fill="#F7F4F1"/><path d="M80 30v13M73 36.5h14" stroke="#8A2F40" stroke-width="2"/><path d="M65 58h30v26H65z" fill="#490312"/><path d="M65 58l30 26M95 58L65 84" stroke="#EAD5D9" stroke-width="2.5"/>'
+};
+const ilustra = (n) => `<svg viewBox="0 0 160 92" aria-hidden="true">${ILUSTRA[n]}</svg>`;
+const cartoes = (nome, itens, extra = '') => `<div class="escolhas" id="p-${nome}" role="radiogroup" tabindex="-1">${itens.map(([valor, titulo, texto, arte]) => `<label class="escolha ${arte ? 'escolha--arte' : ''}"><input type="radio" name="${nome}" value="${esc(valor)}" ${extra}>${arte ? `<span class="escolha__arte">${arte}</span>` : ''}<span class="escolha__texto"><b>${esc(titulo)}</b>${texto ? `<small>${esc(texto)}</small>` : ''}</span></label>`).join('')}</div>`;
+const PASSOS = [
+  ['Dados iniciais', 'Primeiro, o que é o imóvel', 'Escolha a categoria, o tipo e a operação.', 'casa'],
+  ['Endereço e localização', 'Onde fica o imóvel', 'Digite o CEP: a rua, o bairro e o mapa aparecem sozinhos.', 'pino'],
+  ['Dados do imóvel', 'Como é o imóvel', 'Áreas, cômodos e características.', 'planta'],
+  ['Dados financeiros', 'Valores e comissão', 'A comissão é calculada sozinha sobre o valor de venda.', 'cifrao'],
+  ['Imagens', 'Fotos do imóvel', 'A primeira é a capa. A marca d’água é aplicada ao enviar.', 'foto'],
+  ['Anúncio', 'Texto e publicação', 'O que o cliente lê e onde o imóvel aparece.', 'megafone']
+];
 
 function telaForm(codigo) {
   const v = $('#vista');
@@ -325,61 +378,51 @@ function telaForm(codigo) {
     return;
   }
   if (!S.form || S.form.codigoOriginal !== (codigo || null)) {
-    const dados = existente ? Object.assign(imovelVazio(), clone(existente)) : imovelVazio();
+    const dados = existente ? Object.assign(imovelVazio(), clone(existente)) : Object.assign(imovelVazio(), { tipo: '', negocio: '' });
     dados.endereco = Object.assign(imovelVazio().endereco, dados.endereco || {});
     dados.publicar = Object.assign(imovelVazio().publicar, dados.publicar || {});
     dados.proprietario = Object.assign(imovelVazio().proprietario, dados.proprietario || {});
     dados.captacao = Object.assign(imovelVazio().captacao, dados.captacao || {});
     if (typeof dados.captacao.comissao === 'string') dados.captacao.comissao = numOuNulo(dados.captacao.comissao.replace('%', ''));
-    S.form = { codigoOriginal: codigo || null, dados, base: existente?.atualizadoEm || null, sujo: false, removidas: [], hash: location.hash, ocupado: 0 };
+    S.form = { codigoOriginal: codigo || null, dados, base: existente?.atualizadoEm || null, sujo: false, removidas: [], hash: location.hash, ocupado: 0, etapa: S.irEtapa || 0 };
+    S.irEtapa = 0;
   }
   const d = S.form.dados;
-  const secoes = [['s-basico', 'Dados principais'], ['s-local', 'Endereço e mapa'], ['s-valores', 'Valores'], ['s-areas', 'Áreas e cômodos'], ['s-car', 'Características'], ['s-texto', 'Título e descrição'], ['s-fotos', 'Fotos'], ['s-publicar', 'Publicação'], ['s-interno', 'Uso interno']];
-  v.innerHTML = `
-    <div class="topo-mobile">Vertente</div>
-    <header class="cabeca">
-      <div><a class="btn btn--texto" href="#/imoveis" style="margin-left:-12px">${ico('voltar', 18)} Imóveis</a>
-        <h1>${existente ? esc(existente.titulo || 'Imóvel ' + existente.codigo) : 'Novo imóvel'}</h1>
-        <p>${existente ? `Cód. ${esc(existente.codigo)} · atualizado ${esc(quando(existente.atualizadoEm))}` : 'Preencha o que tiver agora. Dá para salvar como rascunho e completar depois.'}</p></div>
-      <div class="cabeca__acoes">${existente && S.config.dominio ? `<a class="btn btn--contorno" href="${esc(urlNoSite(existente))}" target="_blank" rel="noopener">Ver no site</a>` : ''}</div>
-    </header>
-    <div id="aviso-form"></div>
-    <div class="form-layout">
-      <nav class="secoes" aria-label="Seções">${secoes.map(([id, t]) => `<a href="#" data-ir="${id}">${t}<span class="n" data-n="${id}"></span></a>`).join('')}</nav>
-      <form id="form" novalidate>
-        <section class="cartao bloco" id="s-basico"><h2>Dados principais</h2><p class="ajuda">O código é criado sozinho e aparece no site e nos portais. Digite o CEP para preencher o endereço.</p>
-          <div class="grade">
+  document.body.classList.add('cadastro');
+  v.innerHTML = `<div class="cad">
+    <aside class="cad__passos">
+      <div class="cad__titulo"><button type="button" class="icone" data-sair aria-label="Sair do cadastro">${ico('x')}</button><strong>${existente ? `Imóvel ${esc(existente.codigo)}` : 'Novo imóvel'}</strong></div>
+      <nav aria-label="Etapas do cadastro">${PASSOS.map(([nome, , , icone], k) => `<button type="button" class="passo" data-ir="${k}"><span class="passo__ico">${ico(icone, 22)}</span><span class="passo__nome">${nome}</span><span class="passo__n"></span></button>`).join('')}</nav>
+      ${existente ? `<div class="cad__extra">${S.config.dominio && existente.status === 'ativo' ? `<a class="btn btn--contorno btn--pequeno" href="${esc(urlNoSite(existente))}" target="_blank" rel="noopener">Ver no site</a>` : ''}<button type="button" class="btn btn--texto btn--perigo btn--pequeno" id="excluir">Excluir</button></div>` : ''}
+    </aside>
+    <form id="form" class="cad__centro" novalidate>
+      <header class="cad__cabeca"><div><span id="cad-n"></span><h1 id="cad-titulo" tabindex="-1"></h1><p id="cad-sub"></p></div></header>
+      <div class="cad__meio" id="cad-meio">
+        <section class="etapa" data-etapa="0">
+          <h2>Qual é a categoria do imóvel?</h2>${cartoes('categoria', Object.entries(CATEGORIAS).map(([c, [n, x]]) => [c, n, x, ilustra(c)]))}
+          <div id="b-tipo"><h2>Qual é o tipo?</h2><div id="tipos"></div></div>
+          <div id="b-negocio"><h2>Qual é a operação?</h2>${cartoes('negocio', Object.entries(NEGOCIO).map(([k, n]) => [k, n, OPERACOES[k]]), 'data-campo="negocio"')}</div>
+          <div class="grade" id="b-codigo">
             ${campo('codigo', 'Código', { cls: 'c3', attrs: existente ? 'readonly' : 'required maxlength="20"', ajuda: existente ? 'Não muda depois de salvo.' : 'Automático. Só mude se quiser.' })}
-            ${campo('status', 'Status', { cls: 'c3', opcoes: Object.entries(STATUS) })}
-            ${campo('negocio', 'Negócio', { cls: 'c3', opcoes: Object.entries(NEGOCIO) })}
-            ${campo('tipo', 'Tipo', { cls: 'c3', opcoes: Object.keys(TIPOS) })}
+          </div>
+        </section>
+        <section class="etapa" data-etapa="1"><div class="cartao bloco">
+          <div class="grade">
             ${campo('endereco.cep', 'CEP', { cls: 'c3', attrs: 'inputmode="numeric" maxlength="9"', ph: '25960-000', ajuda: 'Preenche rua, bairro e cidade.' })}
             ${campo('bairro', 'Bairro', { cls: 'c3', attrs: 'list="bairros" required', ph: 'Ex.: Carlos Guinle' })}
             ${campo('endereco.condominioNome', 'Nome do condomínio', { cls: 'c6', opcional: true })}
-          </div></section>
-
-        <section class="cartao bloco" id="s-local"><h2>Endereço e mapa</h2><p class="ajuda">O endereço completo fica só aqui. No site e nos portais aparece o que você escolher em “Mostrar nos anúncios”.</p>
-          <div class="grade">
             ${campo('endereco.rua', 'Rua', { cls: 'c8' })}
             ${campo('endereco.numero', 'Número', { cls: 'c4' })}
             ${campo('endereco.complemento', 'Complemento', { cls: 'c4', opcional: true })}
             ${campo('endereco.cidade', 'Cidade', { cls: 'c4' })}
             ${campo('endereco.uf', 'UF', { cls: 'c2', attrs: 'maxlength="2"' })}
-            ${campo('endereco.exibir', 'Mostrar nos anúncios', { cls: 'c6', opcoes: [['bairro', 'Só o bairro (recomendado)'], ['rua', 'Rua, sem o número'], ['completo', 'Endereço completo']] })}
           </div>
-          <div class="mapa" id="mapa"></div><p class="ajuda mapa__nota" id="mapa-nota"></p></section>
-
-        <section class="cartao bloco" id="s-valores"><h2>Valores</h2><p class="ajuda">Deixe em branco o que não se aplica. Condomínio só aparece no site quando preenchido.</p>
-          <div class="grade">
-            ${campo('preco', 'Valor de venda', { tipo: 'number', cls: 'c4', prefixo: 'R$' })}
-            ${campo('precoLocacao', 'Aluguel mensal', { tipo: 'number', cls: 'c4', prefixo: 'R$' })}
-            ${campo('condominio', 'Condomínio mensal', { tipo: 'number', cls: 'c4', prefixo: 'R$' })}
-            ${campo('iptu', 'IPTU', { tipo: 'number', cls: 'c4', prefixo: 'R$' })}
-            ${campo('iptuPeriodo', 'IPTU é', { cls: 'c4', opcoes: [['', 'A confirmar'], ['anual', 'Anual'], ['mensal', 'Mensal']] })}
-          </div></section>
-
-        <section class="cartao bloco" id="s-areas"><h2>Áreas e cômodos</h2>
-          <div class="grade">
+          <div class="mapa" id="mapa"></div><p class="ajuda mapa__nota" id="mapa-nota"></p>
+          <div class="grade" style="margin-top:16px">
+            ${campo('endereco.exibir', 'Mostrar nos anúncios', { cls: 'c6', opcoes: [['bairro', 'Só o bairro (recomendado)'], ['rua', 'Rua, sem o número'], ['completo', 'Endereço completo']], ajuda: 'O endereço completo fica só no cadastro, a não ser que você mude aqui.' })}
+          </div></div></section>
+        <section class="etapa" data-etapa="2">
+          <div class="cartao bloco"><h2>Áreas e cômodos</h2><div class="grade">
             ${campo('area', 'Área privativa (m²)', { tipo: 'number', cls: 'c3' })}
             ${campo('areaTotal', 'Área total (m²)', { tipo: 'number', cls: 'c3' })}
             ${campo('anoConstrucao', 'Ano de construção', { tipo: 'number', cls: 'c3', attrs: 'min="1800" max="2100" step="1"' })}
@@ -391,59 +434,66 @@ function telaForm(codigo) {
             ${campo('vagasCobertas', 'Vagas cobertas', { tipo: 'number', cls: 'c2', attrs: 'step="1"', opcional: true })}
             ${campo('documentacao', 'Documentação', { cls: 'c3', opcoes: [['', '—'], 'Escriturada', 'Escritura em andamento', 'Promessa de compra e venda', 'Inventário'] })}
             ${campo('situacao', 'Situação financeira', { cls: 'c3', opcoes: [['', '—'], 'Quitado', 'Financiado', 'Aceita financiamento'] })}
-          </div></section>
-
-        <section class="cartao bloco" id="s-car"><h2>Características</h2><p class="ajuda">Aparecem na página do imóvel e, quando o portal tem o item correspondente, no anúncio.</p>
+          </div></div>
+          <div class="cartao bloco"><h2>Características</h2><p class="ajuda">Aparecem na página do imóvel e, quando o portal tem o item correspondente, no anúncio.</p>
           ${Object.entries(CARACTERISTICAS).map(([g, itens]) => `<div class="grupo-car"><h3>${esc(g)}</h3><div class="opcoes">${Object.keys(itens).map((c) => `<label class="opcao"><input type="checkbox" name="car" value="${esc(c)}"><span>${esc(c)}</span></label>`).join('')}</div></div>`).join('')}
           <div class="grade">${campo('outras', 'Outras características', { cls: 'c12', ph: 'Separe por vírgula. Ex.: horta, poço artesiano, casa de caseiro', opcional: true })}</div>
-        </section>
-
-        <section class="cartao bloco" id="s-texto"><h2>Título e descrição</h2><p class="ajuda">Escreva como a Vertente fala: fatos concretos, sem exagero. Deixe uma linha em branco entre parágrafos.</p>
-          <div class="grade">
+          </div></section>
+        <section class="etapa" data-etapa="3">
+          <div class="cartao bloco"><h2>Valores</h2><p class="ajuda">Deixe em branco o que não se aplica.</p><div class="grade">
+            ${campo('preco', 'Valor de venda', { tipo: 'dinheiro', cls: 'c4', prefixo: 'R$' })}
+            ${campo('precoLocacao', 'Aluguel mensal', { tipo: 'dinheiro', cls: 'c4', prefixo: 'R$' })}
+            ${campo('condominio', 'Condomínio mensal', { tipo: 'dinheiro', cls: 'c4', prefixo: 'R$' })}
+            ${campo('iptu', 'IPTU', { tipo: 'dinheiro', cls: 'c4', prefixo: 'R$' })}
+            ${campo('iptuPeriodo', 'IPTU é', { cls: 'c4', opcoes: [['', 'A confirmar'], ['anual', 'Anual'], ['mensal', 'Mensal']] })}
+          </div></div>
+          <div class="cartao bloco bloco--privado"><h2>Comissão</h2><p class="ajuda">Só a equipe vê. Não vai para o site nem para os portais.</p><div class="grade">
+            ${campo('captacao.comissao', 'Porcentagem da comissão', { cls: 'c4', prefixo: '%', ph: 'Ex.: 6', attrs: 'inputmode="decimal" autocomplete="off" maxlength="6"' })}
+            <div class="campo c8"><span>Valor da comissão</span><output class="calculo" id="comissao-valor" for="f-captacao-comissao f-preco"></output><small id="comissao-ajuda"></small></div>
+          </div></div>
+          <div class="cartao bloco bloco--privado"><h2>Proprietário e captação</h2><p class="ajuda">Só a equipe vê. Não vai para o site nem para os portais.</p><div class="grade">
+            ${campo('proprietario.nome', 'Proprietário', { cls: 'c6' })}
+            ${campo('proprietario.telefone', 'Telefone do proprietário', { cls: 'c3', tipo: 'tel' })}
+            ${campo('proprietario.email', 'E-mail do proprietário', { cls: 'c3', tipo: 'email' })}
+            ${campo('captacao.captador', 'Captado por', { cls: 'c6' })}
+            ${campo('captacao.data', 'Data da captação', { cls: 'c6', tipo: 'date' })}
+            <label class="marcar c12"><input type="checkbox" data-campo="captacao.exclusividade"> Captação com exclusividade</label>
+            ${campo('proprietario.observacoes', 'Observações', { tipo: 'textarea', cls: 'c12', attrs: 'style="min-height:90px"', ph: 'Chaves, horários de visita, condições de negociação…' })}
+          </div></div></section>
+        <section class="etapa" data-etapa="4"><div class="cartao bloco">
+          <label class="solta" id="solta" tabindex="0">${ico('foto', 32)}<strong>Arraste as fotos aqui ou clique para escolher</strong><span>JPG ou PNG. Envie em boa resolução; o sistema reduz o tamanho.</span><input type="file" id="arquivos" accept="image/jpeg,image/png,image/webp,image/heic" multiple hidden></label>
+          <div id="aviso-fotos"></div>
+          <div class="fotos" id="fotos"></div>
+        </div></section>
+        <section class="etapa" data-etapa="5">
+          <div class="cartao bloco"><h2>Título e descrição</h2><p class="ajuda">Escreva como a Vertente fala: fatos concretos, sem exagero. Deixe uma linha em branco entre parágrafos.</p><div class="grade">
             ${campo('titulo', 'Título do anúncio', { cls: 'c12', attrs: 'maxlength="90" required', ph: 'Ex.: Casa com piscina, jardim e vista para as montanhas', ajuda: 'Até 90 caracteres. Sem caixa alta e sem "oportunidade imperdível".' })}
             ${campo('descricao', 'Descrição', { tipo: 'textarea', cls: 'c12', attrs: 'maxlength="3000"', ph: 'Comece pelo que diferencia o imóvel: localização, vista, terreno, lazer. Depois cômodos e acabamento. Termine com documentação.' })}
             <small class="contador c12" id="contador"></small>
             ${campo('selo', 'Selo no card', { cls: 'c4', opcoes: [['', 'Nenhum'], 'Novo', 'Exclusivo', 'Oportunidade', 'Reduziu o preço'] })}
             ${campo('video', 'Vídeo do YouTube', { cls: 'c8', ph: 'Cole o link do vídeo', opcional: true })}
-          </div></section>
-
-        <section class="cartao bloco" id="s-fotos"><h2>Fotos</h2><p class="ajuda">A primeira é a capa. A marca d’água é aplicada automaticamente ao enviar. O original fica guardado para reaplicar a marca se ela mudar.</p>
-          <label class="solta" id="solta" tabindex="0">${ico('foto', 32)}<strong>Arraste as fotos aqui ou clique para escolher</strong><span>JPG ou PNG. Envie em boa resolução; o sistema reduz o tamanho.</span><input type="file" id="arquivos" accept="image/jpeg,image/png,image/webp,image/heic" multiple hidden></label>
-          <div id="aviso-fotos"></div>
-          <div class="fotos" id="fotos"></div>
-        </section>
-
-        <section class="cartao bloco" id="s-publicar"><h2>Publicação</h2><p class="ajuda">Só imóveis com status <b>Ativo</b> saem no site e nos portais. Vendidos, alugados e inativos saem do ar na próxima publicação.</p>
+          </div></div>
+          <div class="cartao bloco"><h2>Publicação</h2><p class="ajuda">Só imóveis com status <b>Ativo</b> saem no site e nos portais. Vendidos, alugados e inativos saem do ar na próxima publicação.</p>
+          <div class="grade" style="margin-bottom:16px">
+            ${campo('status', 'Status', { cls: 'c6', opcoes: Object.entries(STATUS) })}
+          </div>
           <div class="canais-form">
             <div class="canal-form"><div><strong>Site da Vertente</strong><p>${esc(dominio().replace('https://', ''))}</p></div><label class="chave"><input type="checkbox" data-campo="publicar.site" aria-label="Publicar no site"><span></span></label></div>
             <div class="canal-form"><div><strong>Portais: ZAP, VivaReal e OLX</strong><p>Pelo arquivo XML do Grupo OLX. Exige contrato com o portal.</p></div><label class="chave"><input type="checkbox" data-campo="publicar.portais" aria-label="Publicar nos portais"><span></span></label></div>
             <div class="canal-form"><div><strong>Destaque na home</strong><p>Entra na aba “Destaques” da Seleção Vertente.</p></div><label class="chave"><input type="checkbox" data-campo="destaque" aria-label="Destaque na home"><span></span></label></div>
           </div>
           <div class="grade" style="margin-top:16px">${campo('publicar.tipoAnuncio', 'Tipo de anúncio nos portais', { cls: 'c6', opcoes: [['STANDARD', 'Padrão'], ['PREMIUM', 'Destaque'], ['SUPER_PREMIUM', 'Super destaque']], ajuda: 'Depende da cota de destaques do seu plano no portal.' })}</div>
-        </section>
-
-        <section class="cartao bloco bloco--privado" id="s-interno"><h2>Uso interno</h2><p class="ajuda">Nada desta seção vai para o site ou para os portais.</p>
-          <div class="grade">
-            ${campo('proprietario.nome', 'Proprietário', { cls: 'c6' })}
-            ${campo('proprietario.telefone', 'Telefone do proprietário', { cls: 'c3', tipo: 'tel' })}
-            ${campo('proprietario.email', 'E-mail do proprietário', { cls: 'c3', tipo: 'email' })}
-            ${campo('captacao.captador', 'Captado por', { cls: 'c3' })}
-            ${campo('captacao.data', 'Data da captação', { cls: 'c3', tipo: 'date' })}
-            ${campo('captacao.comissao', 'Comissão (%)', { cls: 'c3', tipo: 'number', ph: 'Ex.: 5', attrs: 'max="100"' })}
-            <div class="campo c3"><span>Valor da comissão</span><output class="calculo" id="comissao-valor" for="f-captacao-comissao f-preco"></output><small id="comissao-ajuda"></small></div>
-            <label class="marcar c12"><input type="checkbox" data-campo="captacao.exclusividade"> Captação com exclusividade</label>
-            ${campo('proprietario.observacoes', 'Observações', { tipo: 'textarea', cls: 'c12', attrs: 'style="min-height:90px"', ph: 'Chaves, horários de visita, condições de negociação…' })}
           </div></section>
-
-        <div class="barra-salvar">
-          <span class="barra-salvar__estado" id="estado">Sem alterações</span>
-          <div class="barra-salvar__acoes">
-            ${existente ? `<button type="button" class="btn btn--texto btn--perigo" id="excluir">Excluir</button>` : ''}
-            <button type="button" class="btn btn--contorno" id="cancelar">Cancelar</button>
-            <button type="submit" class="btn btn--vinho" id="salvar">Salvar</button>
-          </div>
-        </div>
-      </form>
+      </div>
+      <footer class="cad__pe">
+        <button type="button" class="btn btn--texto" data-sair>${ico('sair', 18)} Sair</button>
+        <span class="barra-salvar__estado" id="estado" role="status">${existente ? `Salvo em ${esc(dataHora(existente.atualizadoEm))}` : 'Ainda não salvo'}</span>
+        <button type="button" class="btn btn--contorno" id="anterior">Voltar</button>
+        <button type="submit" class="btn btn--contorno" id="salvar">Salvar</button>
+        <button type="button" class="btn btn--vinho" id="proximo">Próximo ${ico('dir', 18)}</button>
+      </footer>
+    </form>
+    <aside class="cad__lado" id="lado" aria-label="Resumo do imóvel"></aside>
     </div>
     <datalist id="bairros">${[...new Set(['Agriões', 'Alto', 'Carlos Guinle', 'Comary', 'Golfe', 'Granja Comary', 'Iucas', 'Parque do Imbuí', 'Quebra Frascos', 'Várzea', 'Vale do Paraíso', 'Pimenteiras', 'Bom Retiro', 'Taumaturgo', ...[...S.imoveis.values()].map((i) => i.bairro).filter(Boolean)])].sort().map((b) => `<option value="${esc(b)}">`).join('')}</datalist>`;
 
@@ -451,6 +501,9 @@ function telaForm(codigo) {
   $$('[data-campo]').forEach((el) => {
     const val = obter(d, el.dataset.campo);
     if (el.type === 'checkbox') el.checked = !!val;
+    else if (el.type === 'radio') el.checked = el.value === val;
+    else if ('dinheiro' in el.dataset) el.value = val == null ? '' : textoDinheiro(String(val).replace('.', ','));
+    else if (el.id === 'f-captacao-comissao') el.value = val == null ? '' : String(val).replace('.', ',');
     else el.value = val ?? '';
   });
   $$('input[name="car"]').forEach((el) => { el.checked = (d.caracteristicas || []).includes(el.value); });
@@ -477,15 +530,23 @@ function telaForm(codigo) {
     aviso.textContent = r.bairro && r.logradouro ? 'Endereço encontrado. Confira o bairro.' : 'CEP geral: complete o que faltou.';
     pintarMapa(); marcarSujo();
   }
-  const marcarSujo = () => { S.form.sujo = true; $('#estado').textContent = 'Alterações não salvas'; atualizarPend(); };
+  const marcarSujo = () => { S.form.sujo = true; $('#estado').textContent = 'Alterações não salvas'; atualizarLado(); };
   form.addEventListener('input', (e) => {
     const el = e.target;
+    if (el.name === 'categoria') {
+      categoria = el.value; const tipos = CATEGORIAS[categoria][2];
+      if (!tipos.includes(d.tipo)) d.tipo = tipos.length === 1 ? tipos[0] : '';
+      pintarInicio(); tipoMuda(); return marcarSujo();
+    }
+    if ('dinheiro' in el.dataset) mascararDinheiro(el);
     if (el.dataset.campo) {
       let val = el.type === 'checkbox' ? el.checked : el.value;
-      if (NUMERICOS.has(el.dataset.campo)) val = numOuNulo(val);
+      if ('dinheiro' in el.dataset) val = lerDinheiro(val);
+      else if (NUMERICOS.has(el.dataset.campo)) val = numOuNulo(String(val).replace('%', ''));
       definir(d, el.dataset.campo, val);
       el.closest('.campo')?.classList.remove('campo--erro');
     }
+    if (el.name === 'tipo' || el.name === 'negocio') { pintarInicio(); tipoMuda(); }
     if (el.name === 'car') d.caracteristicas = $$('input[name="car"]:checked').map((c) => c.value);
     if (el.id === 'f-endereco-cep') { const n = el.value.replace(/\D/g, '').slice(0, 8); el.value = n.length > 5 ? n.slice(0, 5) + '-' + n.slice(5) : n; d.endereco.cep = el.value; preencherCep(n); }
     if (el.id === 'f-descricao') contar();
@@ -494,15 +555,15 @@ function telaForm(codigo) {
     marcarSujo();
   });
   const calcularComissao = () => {
-    const pct = d.captacao.comissao, valido = pct > 0 && pct <= 100;
-    $('#comissao-valor').textContent = valido && d.preco ? (Math.round(d.preco * pct) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : '—';
-    $('#comissao-ajuda').textContent = pct > 100 ? 'A porcentagem vai até 100.' : !d.preco ? 'Informe o valor de venda.' : !valido ? 'Informe a porcentagem.' : `Sobre ${moeda(d.preco)}`;
+    const pct = d.captacao.comissao, valido = pct > 0 && pct <= 100; const valor = valido && d.preco ? comissaoDe(d) : null;
+    $('#comissao-valor').textContent = valor == null ? '—' : reais(valor);
+    $('#comissao-ajuda').textContent = pct > 100 ? 'A porcentagem vai até 100.' : !d.preco ? 'Preencha o valor de venda para calcular.' : !valido ? 'Preencha a porcentagem para calcular.' : `${num(pct)}% de ${reais(d.preco)}`;
   };
   calcularComissao();
   // Mapa só da equipe. O iframe é trocado inteiro para não encher o botão Voltar do navegador.
   let esperaMapa, mapaAtual = '';
   const pintarMapa = () => {
-    const box = $('#mapa'); if (!box) return;
+    const box = $('#mapa'); if (!box || S.form?.etapa !== 1) return;
     const e = d.endereco, txt = (v) => String(v || '').trim(); const cep = /^\d{5}-?\d{3}$/.test(txt(e.cep)) ? txt(e.cep) : '';
     const cidade = `${txt(e.cidade) || 'Teresópolis'} - ${txt(e.uf) || 'RJ'}`; const rua = txt(e.rua), bairro = txt(d.bairro);
     const q = (rua ? [rua, txt(e.numero), bairro, cidade, cep, 'Brasil'] : cep ? [cep, cidade, 'Brasil'] : [bairro && `Bairro ${bairro}`, cidade, 'Brasil']).filter(Boolean).join(', ');
@@ -514,19 +575,64 @@ function telaForm(codigo) {
     box.replaceChildren(f);
   };
   const agendarMapa = () => { clearTimeout(esperaMapa); esperaMapa = setTimeout(pintarMapa, 900); };
-  pintarMapa();
   const contar = () => { const n = (d.descricao || '').length; $('#contador').textContent = `${n} de 3.000 caracteres${n && n < 300 ? ' · descrições com mais de 300 caracteres convertem melhor nos portais' : ''}`; };
   contar();
+  let categoria = categoriaDe(d.tipo);
+  const pintarInicio = () => {
+    $$('[name=categoria]').forEach((el) => { el.checked = el.value === categoria; });
+    $('#tipos').innerHTML = categoria ? cartoes('tipo', CATEGORIAS[categoria][2].map((x) => [x, x]), 'data-campo="tipo"') : '';
+    $$('[name=tipo]').forEach((el) => { el.checked = el.value === d.tipo; });
+    $('#b-tipo').hidden = !categoria; $('#b-negocio').hidden = !d.tipo; $('#b-codigo').hidden = !(d.tipo && d.negocio);
+    $('#f-preco').closest('.campo').hidden = d.negocio === 'locacao'; $('#f-precoLocacao').closest('.campo').hidden = d.negocio === 'venda';
+  };
   const tipoMuda = () => { const semCom = SEM_COMODOS.includes(d.tipo); ['quartos', 'suites', 'banheiros', 'vagasCobertas'].forEach((n) => { $('#f-' + n).closest('.campo').hidden = semCom; }); };
-  $('#f-tipo').addEventListener('change', tipoMuda); tipoMuda();
+  pintarInicio(); tipoMuda();
 
-  $$('.secoes a').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); document.getElementById(a.dataset.ir).scrollIntoView({ behavior: 'smooth' }); }));
-  function atualizarPend() {
-    const p = pendencias(d);
-    const caixa = $('#aviso-form');
-    caixa.innerHTML = p.length && d.status === 'ativo' ? `<div class="aviso aviso--alerta" style="margin-bottom:18px">${ico('alerta')}<div><p><b>Pendências para publicar:</b> ${esc(p.join(' · '))}.</p></div></div>` : '';
+  // Etapas: as seguintes ficam travadas até escolher tipo e operação.
+  const travado = () => !(d.tipo && d.negocio);
+  const focar = (onde) => { const el = onde && $(onde); if (!el) return; el.scrollIntoView({ block: 'center' }); el.focus({ preventScroll: true }); };
+  function irPara(k, onde) {
+    if (k > 0 && travado()) { k = 0; onde = !d.tipo ? (categoria ? '#p-tipo' : '#p-categoria') : '#p-negocio'; toast('Escolha a categoria, o tipo e a operação para continuar.'); }
+    S.form.etapa = k;
+    $$('.etapa').forEach((x) => { x.hidden = Number(x.dataset.etapa) !== k; });
+    $('#cad-n').textContent = `Etapa ${k + 1} de ${PASSOS.length}`; $('#cad-titulo').textContent = PASSOS[k][1]; $('#cad-sub').textContent = PASSOS[k][2];
+    $('#anterior').hidden = k === 0; $('#proximo').hidden = k === PASSOS.length - 1;
+    $('#salvar').classList.toggle('btn--vinho', k === PASSOS.length - 1); $('#salvar').classList.toggle('btn--contorno', k !== PASSOS.length - 1);
+    $('#cad-meio').scrollTop = 0; scrollTo(0, 0); $(`.passo[data-ir="${k}"]`).scrollIntoView({ block: 'nearest', inline: 'center' });
+    pintarMapa(); atualizarLado();
+    if (onde) focar(onde);
   }
-  atualizarPend();
+  let todasSugestoes = false;
+  function atualizarLado() {
+    const f = faltas(d), q = qualidade(d), k = S.form.etapa;
+    $$('.passo').forEach((b, n) => {
+      const c = f.filter((x) => x.etapa === n).length; const preso = n > 0 && travado();
+      b.classList.toggle('passo--preso', preso); if (n === k) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
+      $('.passo__n', b).innerHTML = preso ? ico('cadeado', 16) : c ? `<b title="Itens que faltam">${c}</b>` : q.sugestoes.some((x) => x.etapa === n) ? '' : `<i>${ico('ok', 18)}</i>`;
+    });
+    const capa = d.fotos[0]; const preco = d.negocio === 'locacao' ? d.precoLocacao && `${moeda(d.precoLocacao)}/mês` : d.preco && moeda(d.preco);
+    const temComissao = d.preco && d.captacao.comissao > 0 && d.captacao.comissao <= 100;
+    const ir = (x, dentro) => `<button type="button" data-ir="${x.etapa}" data-onde="${esc(x.onde)}">${dentro}${ico('dir', 16)}</button>`;
+    const arco = 2 * Math.PI * 20;
+    $('#lado').innerHTML = `<div class="cartao previa">${capa ? `<img src="${capa._previa || blobUrl(capa.pequena || capa.marcada)}" alt="">` : `<div class="previa__vazia">${ico('foto', 26)}<span>A capa aparece aqui</span></div>`}
+        <div class="previa__texto"><b>${esc(d.titulo || 'Novo imóvel')}</b><span>${esc([d.tipo, d.bairro].filter(Boolean).join(' · '))}</span><strong>${preco || 'Valor ainda não informado'}</strong>${temComissao ? `<span class="previa__comissao">Comissão: <b>${reais(comissaoDe(d))}</b> (${num(d.captacao.comissao)}%)</span>` : ''}</div></div>
+      <div class="lado__bloco"><h2>Falta para publicar <b>${f.length}</b></h2>${f.length ? f.map((x) => ir(x, `<span>${esc(x.texto)}</span>`)).join('') : '<p>Nada. O imóvel está completo.</p>'}</div>
+      <div class="cartao lado__nota"><div class="nota"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20"/><circle cx="24" cy="24" r="20" stroke-dasharray="${q.nota / 100 * arco} ${arco}" transform="rotate(-90 24 24)"/></svg><b>${q.nota}</b></div>
+        <div><span>Qualidade do anúncio</span><strong>${q.nota >= 80 ? 'Ótimo' : q.nota >= 50 ? 'Bom, dá para melhorar' : 'Pode melhorar'}</strong><span>${q.feitos} de ${q.total} itens completos</span></div>
+        <div class="lado__sug">${q.sugestoes.slice(0, todasSugestoes ? 99 : 3).map((x) => ir(x, `<em>+${x.pontos}</em><span>${esc(x.texto)}</span>`)).join('')}${q.sugestoes.length > 3 ? `<button type="button" class="lado__mais" data-mais>${todasSugestoes ? 'Ver menos' : `Ver todas as ${q.sugestoes.length} sugestões`}</button>` : ''}</div></div>
+      <div class="cartao lado__status"><span class="etiqueta st-${esc(d.status)}">${esc(STATUS[d.status] || d.status)}</span><span>${d.status !== 'ativo' ? 'Não aparece no site' : ['publicar.site', 'publicar.portais'].map((c, n) => obter(d, c) && ['Site', 'Portais'][n]).filter(Boolean).join(' e ') || 'Nenhum canal ligado'}</span></div>`;
+  }
+  $('.cad').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.ir != null) irPara(Number(b.dataset.ir), b.dataset.onde);
+    else if ('mais' in b.dataset) { todasSugestoes = !todasSugestoes; atualizarLado(); }
+  });
+  $('#anterior').addEventListener('click', () => irPara(S.form.etapa - 1));
+  // Rascunho é salvo ao avançar. Imóvel já ativo só muda quando a pessoa clica em Salvar.
+  $('#proximo').addEventListener('click', () => {
+    const k = S.form.etapa + 1;
+    if (!travado() && S.form.sujo && !S.form.ocupado && d.status === 'rascunho' && (!existente || existente.status === 'rascunho')) salvarForm(k); else irPara(k);
+  });
 
   // Fotos
   const pintarFotos = () => {
@@ -544,7 +650,7 @@ function telaForm(codigo) {
     const semMarca = d.fotos.filter((f) => !f.marcada && !f._processando).length;
     $('#aviso-fotos').innerHTML = semMarca ? `<div class="aviso aviso--alerta" style="margin-top:14px">${ico('alerta')}<div><p>${semMarca} ${semMarca === 1 ? 'foto está' : 'fotos estão'} sem marca d’água.</p><p><button type="button" class="btn btn--contorno btn--pequeno" id="aplicar-marca" style="margin-top:6px">Aplicar marca d’água agora</button></p></div></div>` : '';
     $('#aplicar-marca')?.addEventListener('click', aplicarPendentes);
-    $('[data-n="s-fotos"]').textContent = d.fotos.length ? d.fotos.length : '';
+    atualizarLado();
   };
   pintarFotos();
   async function aplicarPendentes() {
@@ -594,9 +700,14 @@ function telaForm(codigo) {
     pintarFotos(); marcarSujo();
   });
 
-  // Salvar
-  form.addEventListener('submit', async (e) => {
-    e.preventDefault();
+  irPara(S.form.etapa);
+
+  // Salvar. Com "seguir", é o salvamento do rascunho ao avançar de etapa.
+  form.addEventListener('submit', (e) => { e.preventDefault(); salvarForm(); });
+  let salvando = false;
+  async function salvarForm(seguir) {
+    if (salvando) return;
+    if (travado()) return irPara(1);
     if (S.form.ocupado) return toast('Aguarde as fotos terminarem de enviar.');
     const erros = [];
     const erro = (nome, msg) => { const el = $('#f-' + nome.replace(/\./g, '-')); const c = el?.closest('.campo'); if (c) { c.classList.add('campo--erro'); const s = c.querySelector('.campo__erro'); s.hidden = false; s.textContent = msg; } erros.push(el); };
@@ -613,12 +724,13 @@ function telaForm(codigo) {
     if (d.captacao.comissao != null && (d.captacao.comissao < 0 || d.captacao.comissao > 100)) erro('captacao.comissao', 'Use um número de 0 a 100.');
     if (d.suites != null && d.quartos != null && d.suites > d.quartos) erro('suites', 'Mais suítes do que quartos.');
     if (d.video && !/^https:\/\/(www\.)?(youtube\.com|youtu\.be)\//.test(d.video)) erro('video', 'Cole um link do YouTube começando com https://');
-    if (erros.length) { erros[0]?.focus(); toast('Confira os campos destacados.'); return; }
+    if (erros.length) { const el = erros[0]; if (el) irPara(Number(el.closest('.etapa').dataset.etapa), '#' + el.id); toast('Confira os campos destacados.'); return; }
 
     const salvar = clone(d);
     salvar.fotos = d.fotos.filter((f) => f.original || f.marcada).map(({ original, marcada, pequena, legenda, marcaEm }) => ({ original, marcada, pequena, legenda: legenda || '', marcaEm: marcaEm || null }));
     salvar.bairro = (salvar.bairro || '').trim(); salvar.titulo = (salvar.titulo || '').trim();
-    $('#salvar').disabled = true; $('#estado').textContent = 'Salvando…';
+    const travar = (x) => { salvando = x; $('#salvar').disabled = $('#proximo').disabled = x; form.inert = x; };
+    travar(true); $('#estado').textContent = 'Salvando…';
     try {
       try { await S.banco.salvarImovel(salvar, S.form.base); }
       catch (err) {
@@ -631,7 +743,7 @@ function telaForm(codigo) {
         await S.banco.salvarImovel(salvar, null, true);
       }
     } catch (err) {
-      $('#salvar').disabled = false; $('#estado').textContent = 'Não foi salvo';
+      travar(false); $('#estado').textContent = 'Não foi salvo';
       return toast(err.message, 6000);
     }
     // Apagar do armazenamento as fotos removidas e as versões antigas da marca
@@ -639,16 +751,17 @@ function telaForm(codigo) {
     await apagarFotos([...S.uploadsSessao].filter((id) => !usadas.has(id)));
     await aposentarFotos((existente?.fotos || []).map((f) => Object.fromEntries(Object.entries(f).filter(([k, id]) => ['original', 'marcada', 'pequena'].includes(k) && !usadas.has(id))))).catch(() => {});
     S.uploadsSessao.clear();
-    S.form = null;
+    S.irEtapa = seguir ?? S.form.etapa; S.form = null;
     await recarregar().catch(() => {});
-    toast(salvar.status === 'ativo' ? 'Imóvel salvo. Para aparecer no site, use Publicar.' : 'Imóvel salvo.');
+    if (seguir == null) toast(salvar.status === 'ativo' ? 'Imóvel salvo. Para aparecer no site, use Publicar.' : 'Imóvel salvo.');
     location.hash = '#/imovel/' + encodeURIComponent(salvar.codigo);
     if (existente) rota();
-  });
-  $('#cancelar').addEventListener('click', async () => {
+  }
+  const sairDoForm = async () => {
     if (S.form.sujo && !confirm('Descartar as alterações?')) return;
     await descartarUploads(); S.form = null; location.hash = '#/imoveis';
-  });
+  };
+  $$('[data-sair]').forEach((b) => b.addEventListener('click', sairDoForm));
   $('#excluir')?.addEventListener('click', async () => {
     if (!confirm(`Excluir o imóvel ${existente.codigo} e as fotos dele? Isso não pode ser desfeito. Se ele foi vendido, prefira mudar o status para Vendido.`)) return;
     try {
@@ -1165,7 +1278,20 @@ async function iniciar() {
     if (document.hidden || !S.carregado || S.form || location.hash === '#/config') return;
     try { await Promise.all([recarregar(), recarregarLeads()]); if (!S.form && !S.ocupado && location.hash !== '#/config') rota(); } catch (e) { /* tenta na próxima */ }
   });
+  if (S.banco.modo !== 'teste') vigiarVersao();
   await abrir();
+}
+// Aba aberta há muito tempo continua com o painel antigo: avisa quando sai versão nova.
+async function vigiarVersao() {
+  const ler = async () => { try { const r = await fetch('/painel/app.js', { method: 'HEAD', cache: 'no-store' }); return r.ok ? r.headers.get('etag')?.replace(/^W\//, '') : null; } catch (e) { return null; } };
+  const inicial = await ler(); if (!inicial) return;
+  const conferir = async () => {
+    if (document.hidden || $('.versao')) return;
+    const atual = await ler(); if (!atual || atual === inicial || $('.versao')) return;
+    document.body.insertAdjacentHTML('beforeend', '<div class="versao" role="status"><span>O painel foi atualizado.</span><button type="button" class="btn btn--contorno btn--pequeno">Carregar versão nova</button></div>');
+    $('.versao button').addEventListener('click', () => location.reload());
+  };
+  document.addEventListener('visibilitychange', conferir); setInterval(conferir, 5 * 60e3);
 }
 iniciar().catch((e) => {
   $('#vista').innerHTML = `<div class="cartao vazio"><h2>Não foi possível abrir o cadastro</h2><p>${esc(e.message)}</p><button class="btn btn--vinho" onclick="location.reload()">Tentar de novo</button></div>`;

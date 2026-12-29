@@ -61,16 +61,17 @@ try {
   const foto = async (p, n) => SHOTS && p.screenshot({ path: `${SHOTS}/${n}.png` });
   const p = await nova();
   const entrar = async (e, s) => { await p.fill('[name=email]', e); await p.fill('[name=senha]', s); await p.click('#entrar button'); };
+  const passo = (k) => p.click(`.passo[data-ir="${k}"]`); const marcar = (n, v) => p.locator(`[name=${n}][value="${v}"]`).check({ force: true });
   await p.goto(SITE + '/painel/'); await entrar('equipe@teste', 'errada'); await p.getByText('E-mail ou senha incorretos').waitFor();
   await entrar('intruso@teste', 'senha'); await p.getByText('Acesso ainda não liberado').waitFor(); await p.click('.sair'); passou('login: senha errada e pessoa fora da equipe são barradas');
   await p.waitForSelector('#entrar'); await foto(p, 'login'); await entrar('equipe@teste', 'senha'); await p.click('#trazer', { timeout: 15000 });
-  await p.waitForSelector('#f-titulo', { timeout: 60000 }); await p.waitForFunction(() => document.querySelectorAll('.foto img').length === 7 && [...document.querySelectorAll('.foto img')].every((i) => i.naturalWidth));
+  await p.waitForSelector('.cad', { timeout: 60000 }); await p.waitForFunction(() => document.querySelectorAll('.foto img').length === 7 && [...document.querySelectorAll('.foto img')].every((i) => i.naturalWidth));
   assert.equal(arquivos.size, 21); passou('imóvel 412651 trazido com 7 fotos em 3 versões'); await foto(p, 'form');
 
-  await p.selectOption('#f-status', 'ativo'); await p.selectOption('#f-negocio', 'ambos'); await p.fill('#f-precoLocacao', '9000');
+  await marcar('negocio', 'ambos'); await passo(3); await p.fill('#f-precoLocacao', '9000'); assert.equal(await p.inputValue('#f-precoLocacao'), '9.000'); await p.fill('#f-proprietario-nome', 'Dono Sigiloso'); await passo(1);
   await p.fill('#f-endereco-cep', '25960000'); await p.fill('#f-endereco-rua', 'Rua Secreta'); await p.fill('#f-endereco-numero', '4321');
-  await p.fill('#f-proprietario-nome', 'Dono Sigiloso'); await p.locator('[data-campo="publicar.portais"]').check({ force: true });
-  await p.click('.foto[data-k="6"] [data-acao=remover]'); await p.click('#salvar'); await p.getByText('Para aparecer no site, use Publicar').waitFor();
+  await passo(5); await p.selectOption('#f-status', 'ativo'); await p.locator('[data-campo="publicar.portais"]').check({ force: true });
+  await passo(4); await p.click('.foto[data-k="6"] [data-acao=remover]'); await p.click('#salvar'); await p.getByText('Para aparecer no site, use Publicar').waitFor();
   await p.waitForFunction(() => document.querySelectorAll('.foto').length === 6);
   assert.equal(arquivos.size, 20); passou('edição salva; foto removida fica guardada até sair do ar');
 
@@ -117,16 +118,19 @@ try {
   await p.click('#novo-lead'); await p.fill('#janela-lead [name=nome]', 'Davi'); await p.fill('#janela-lead [name=telefone]', '(21) 96666-0000'); await p.selectOption('#janela-lead [name=imovel_codigo]', '412651'); await p.click('#janela-lead footer .btn--vinho'); await p.locator('[data-etapa=atendimento] .kcard', { hasText: 'Davi' }).waitFor();
   assert.equal(sql("select telefone||imovel_codigo||(consentimento_em is null) from leads where origem='manual'"), '21966660000412651true'); await foto(p, 'kanban'); passou('kanban: arrastar, mudar pela lista, anotar e cadastrar');
   await ctx.route('https://viacep.com.br/**', (r) => { const n = r.request().url().split('/ws/')[1].slice(0, 8); r.fulfill({ json: { 25900001: { logradouro: 'Rua Um', bairro: 'Alto', localidade: 'Teresópolis', uf: 'RJ' }, 25900002: { logradouro: 'Rua Dois', bairro: 'Várzea', localidade: 'Outra', uf: 'SP' }, 25900003: { logradouro: '', bairro: '', localidade: 'Teresópolis', uf: 'RJ' } }[n] || { erro: 'true' } }); });
-  await p.goto(SITE + '/painel/#/novo'); await p.waitForSelector('#f-codigo'); assert.equal(await p.inputValue('#f-codigo'), 'VT001');
+  await p.goto(SITE + '/painel/#/novo'); await p.waitForSelector('.cad');
+  await passo(3); await p.getByText('operação para continuar').waitFor(); assert.match(await p.innerText('#cad-n'), /1 de 6/); assert.equal(await p.locator('#b-tipo').isVisible(), false);
+  await marcar('categoria', 'rural'); await marcar('categoria', 'comercial'); assert.equal(await p.locator('#b-negocio').isVisible(), false); await marcar('tipo', 'Loja'); await marcar('categoria', 'residencial'); await marcar('tipo', 'Casa'); await marcar('negocio', 'venda');
+  assert.equal(await p.inputValue('#f-codigo'), 'VT001'); await foto(p, 'inicio'); await passo(1);
   const cep = async (n, texto) => { await p.fill('#f-endereco-cep', n); await p.getByText(texto).waitFor(); return Promise.all(['endereco-rua', 'bairro', 'endereco-cidade', 'endereco-uf'].map((c) => p.inputValue('#f-' + c))); };
   assert.deepEqual(await cep('25900001', 'Endereço encontrado'), ['Rua Um', 'Alto', 'Teresópolis', 'RJ']);
   const mapa = async (re) => { await p.waitForFunction((r) => new RegExp(r).test(decodeURIComponent(document.querySelector('#mapa iframe').src)), re); };
   await mapa('q=Rua Um, Alto, Teresópolis - RJ, 25900-001, Brasil&z=16'); await p.fill('#f-endereco-numero', '10'); await mapa('Rua Um, 10, Alto.*z=17');
-  await p.fill('#f-preco', '2350000'); await p.fill('#f-captacao-comissao', '5.5'); assert.match(await p.innerText('#comissao-valor'), /^R\$\s129\.250,00$/); await p.fill('#f-captacao-comissao', '150'); assert.equal(await p.innerText('#comissao-valor'), '—'); await p.fill('#f-captacao-comissao', '6'); assert.match(await p.innerText('#comissao-valor'), /141\.000,00/);
+  await passo(3); assert.equal(await p.locator('#f-precoLocacao').isVisible(), false); await p.locator('#f-preco').pressSequentially('2.350.000'); assert.equal(await p.inputValue('#f-preco'), '2.350.000'); await p.fill('#f-captacao-comissao', '5,5'); assert.match(await p.innerText('#comissao-valor'), /^R\$\s129\.250,00$/); await p.fill('#f-captacao-comissao', '150'); assert.equal(await p.innerText('#comissao-valor'), '—'); await p.fill('#f-captacao-comissao', '6'); assert.match(await p.innerText('#comissao-valor'), /141\.000,00/); assert.match(await p.innerText('.previa__comissao'), /141\.000,00/); await p.fill('#f-preco', '1000000,50'); assert.equal(await p.inputValue('#f-preco'), '1.000.000,50'); assert.match(await p.innerText('#comissao-valor'), /60\.000,03/); await p.fill('#f-preco', '2350000'); await foto(p, 'comissao'); await passo(1);
   await p.fill('#f-bairro', 'Meu bairro'); assert.deepEqual(await cep('25900002', 'Endereço encontrado'), ['Rua Dois', 'Meu bairro', 'Outra', 'SP']);
   await cep('25900003', 'CEP geral'); await cep('99999999', 'CEP não encontrado'); await foto(p, 'cep');
-  await cep('25900001', 'Endereço encontrado'); sql("insert into imoveis(codigo,status,negocio) values('VT001','rascunho','venda')"); await p.click('#salvar'); await p.getByText('Troquei para VT002').waitFor(); await p.click('#salvar'); await p.waitForURL(/imovel\/VT002/);
-  assert.equal(sql("select endereco->>'cep' from imoveis_privado where codigo='VT002'"), '25900-001'); assert.equal(sql("select dados ? 'endereco' from imoveis where codigo='VT002'"), 'f'); assert.equal(sql("select captacao->>'comissao' from imoveis_privado where codigo='VT002'"), '6'); assert.equal(sql("select count(*) from imoveis where dados::text ~ 'comissao'"), '0'); sql("delete from imoveis where codigo like 'VT%'"); passou('código automático, endereço pelo CEP, mapa e comissão');
+  await cep('25900001', 'Endereço encontrado'); sql("insert into imoveis(codigo,status,negocio) values('VT001','rascunho','venda')"); await p.click('#proximo'); await p.getByText('Troquei para VT002').waitFor(); await p.click('#proximo'); await p.waitForURL(/imovel\/VT002/); await p.getByText('Etapa 3 de 6').waitFor(); await p.fill('#f-quartos', '1'); await p.fill('#f-suites', '3'); await p.click('#proximo'); await p.getByText('Mais suítes do que quartos').waitFor(); await p.fill('#f-suites', '1'); await p.click('#proximo'); await p.getByText('Etapa 4 de 6').waitFor(); assert.equal(sql("select dados->>'preco' from imoveis where codigo='VT002'"), '2350000'); assert.match(await p.innerText('#comissao-valor'), /141\.000,00/);
+  assert.equal(sql("select endereco->>'cep' from imoveis_privado where codigo='VT002'"), '25900-001'); assert.equal(sql("select dados ? 'endereco' from imoveis where codigo='VT002'"), 'f'); assert.equal(sql("select captacao->>'comissao' from imoveis_privado where codigo='VT002'"), '6'); assert.equal(sql("select count(*) from imoveis where dados::text ~ 'comissao'"), '0'); sql("delete from imoveis where codigo like 'VT%'"); passou('cadastro em etapas: código, CEP, mapa, comissão e rascunho salvo ao avançar');
 
   const tk = jwt({ role: 'authenticated', sub: intruso }), eq = jwt({ role: 'authenticated', sub: membro });
   for (const t of ['imoveis', 'imoveis_privado', 'leads', 'lead_eventos', 'config', 'equipe']) { assert.ok((await rest(t, null)).status >= 401, t); assert.deepEqual(await (await rest(t, tk)).json(), [], t); }
