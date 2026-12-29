@@ -298,7 +298,7 @@ function imovelVazio() {
     posicaoSol: '', documentacao: '', situacao: '', caracteristicas: [], outras: '',
     fotos: [], video: '', selo: '', destaque: false,
     publicar: { site: true, portais: false, tipoAnuncio: 'STANDARD' },
-    proprietario: { nome: '', telefone: '', email: '', observacoes: '' }, captacao: { captador: '', data: '', exclusividade: false, comissao: '' },
+    proprietario: { nome: '', telefone: '', email: '', observacoes: '' }, captacao: { captador: '', data: '', exclusividade: false, comissao: null },
     criadoEm: null, atualizadoEm: null
   };
 }
@@ -315,7 +315,7 @@ const campo = (nome, rotulo, extra = {}) => {
 };
 const obter = (o, caminho) => caminho.split('.').reduce((a, k) => a?.[k], o);
 const definir = (o, caminho, v) => { const ks = caminho.split('.'); const ult = ks.pop(); const alvo = ks.reduce((a, k) => (a[k] ??= {}), o); alvo[ult] = v; };
-const NUMERICOS = new Set(['preco', 'precoLocacao', 'condominio', 'iptu', 'area', 'areaTotal', 'quartos', 'suites', 'banheiros', 'vagas', 'vagasCobertas', 'anoConstrucao']);
+const NUMERICOS = new Set(['preco', 'precoLocacao', 'condominio', 'iptu', 'area', 'areaTotal', 'quartos', 'suites', 'banheiros', 'vagas', 'vagasCobertas', 'anoConstrucao', 'captacao.comissao']);
 
 function telaForm(codigo) {
   const v = $('#vista');
@@ -330,10 +330,11 @@ function telaForm(codigo) {
     dados.publicar = Object.assign(imovelVazio().publicar, dados.publicar || {});
     dados.proprietario = Object.assign(imovelVazio().proprietario, dados.proprietario || {});
     dados.captacao = Object.assign(imovelVazio().captacao, dados.captacao || {});
+    if (typeof dados.captacao.comissao === 'string') dados.captacao.comissao = numOuNulo(dados.captacao.comissao.replace('%', ''));
     S.form = { codigoOriginal: codigo || null, dados, base: existente?.atualizadoEm || null, sujo: false, removidas: [], hash: location.hash, ocupado: 0 };
   }
   const d = S.form.dados;
-  const secoes = [['s-basico', 'Dados principais'], ['s-valores', 'Valores'], ['s-areas', 'Áreas e cômodos'], ['s-car', 'Características'], ['s-texto', 'Título e descrição'], ['s-fotos', 'Fotos'], ['s-local', 'Endereço'], ['s-publicar', 'Publicação'], ['s-interno', 'Uso interno']];
+  const secoes = [['s-basico', 'Dados principais'], ['s-local', 'Endereço e mapa'], ['s-valores', 'Valores'], ['s-areas', 'Áreas e cômodos'], ['s-car', 'Características'], ['s-texto', 'Título e descrição'], ['s-fotos', 'Fotos'], ['s-publicar', 'Publicação'], ['s-interno', 'Uso interno']];
   v.innerHTML = `
     <div class="topo-mobile">Vertente</div>
     <header class="cabeca">
@@ -356,6 +357,17 @@ function telaForm(codigo) {
             ${campo('bairro', 'Bairro', { cls: 'c3', attrs: 'list="bairros" required', ph: 'Ex.: Carlos Guinle' })}
             ${campo('endereco.condominioNome', 'Nome do condomínio', { cls: 'c6', opcional: true })}
           </div></section>
+
+        <section class="cartao bloco" id="s-local"><h2>Endereço e mapa</h2><p class="ajuda">O endereço completo fica só aqui. No site e nos portais aparece o que você escolher em “Mostrar nos anúncios”.</p>
+          <div class="grade">
+            ${campo('endereco.rua', 'Rua', { cls: 'c8' })}
+            ${campo('endereco.numero', 'Número', { cls: 'c4' })}
+            ${campo('endereco.complemento', 'Complemento', { cls: 'c4', opcional: true })}
+            ${campo('endereco.cidade', 'Cidade', { cls: 'c4' })}
+            ${campo('endereco.uf', 'UF', { cls: 'c2', attrs: 'maxlength="2"' })}
+            ${campo('endereco.exibir', 'Mostrar nos anúncios', { cls: 'c6', opcoes: [['bairro', 'Só o bairro (recomendado)'], ['rua', 'Rua, sem o número'], ['completo', 'Endereço completo']] })}
+          </div>
+          <div class="mapa" id="mapa"></div><p class="ajuda mapa__nota" id="mapa-nota"></p></section>
 
         <section class="cartao bloco" id="s-valores"><h2>Valores</h2><p class="ajuda">Deixe em branco o que não se aplica. Condomínio só aparece no site quando preenchido.</p>
           <div class="grade">
@@ -401,16 +413,6 @@ function telaForm(codigo) {
           <div class="fotos" id="fotos"></div>
         </section>
 
-        <section class="cartao bloco" id="s-local"><h2>Endereço</h2><p class="ajuda">O endereço completo fica só aqui. No site e nos portais aparece o que você escolher abaixo.</p>
-          <div class="grade">
-            ${campo('endereco.rua', 'Rua', { cls: 'c8' })}
-            ${campo('endereco.numero', 'Número', { cls: 'c4' })}
-            ${campo('endereco.complemento', 'Complemento', { cls: 'c4', opcional: true })}
-            ${campo('endereco.cidade', 'Cidade', { cls: 'c4' })}
-            ${campo('endereco.uf', 'UF', { cls: 'c2', attrs: 'maxlength="2"' })}
-            ${campo('endereco.exibir', 'Mostrar nos anúncios', { cls: 'c6', opcoes: [['bairro', 'Só o bairro (recomendado)'], ['rua', 'Rua, sem o número'], ['completo', 'Endereço completo']] })}
-          </div></section>
-
         <section class="cartao bloco" id="s-publicar"><h2>Publicação</h2><p class="ajuda">Só imóveis com status <b>Ativo</b> saem no site e nos portais. Vendidos, alugados e inativos saem do ar na próxima publicação.</p>
           <div class="canais-form">
             <div class="canal-form"><div><strong>Site da Vertente</strong><p>${esc(dominio().replace('https://', ''))}</p></div><label class="chave"><input type="checkbox" data-campo="publicar.site" aria-label="Publicar no site"><span></span></label></div>
@@ -425,9 +427,10 @@ function telaForm(codigo) {
             ${campo('proprietario.nome', 'Proprietário', { cls: 'c6' })}
             ${campo('proprietario.telefone', 'Telefone do proprietário', { cls: 'c3', tipo: 'tel' })}
             ${campo('proprietario.email', 'E-mail do proprietário', { cls: 'c3', tipo: 'email' })}
-            ${campo('captacao.captador', 'Captado por', { cls: 'c4' })}
-            ${campo('captacao.data', 'Data da captação', { cls: 'c4', tipo: 'date' })}
-            ${campo('captacao.comissao', 'Comissão combinada', { cls: 'c4', ph: 'Ex.: 6%' })}
+            ${campo('captacao.captador', 'Captado por', { cls: 'c3' })}
+            ${campo('captacao.data', 'Data da captação', { cls: 'c3', tipo: 'date' })}
+            ${campo('captacao.comissao', 'Comissão (%)', { cls: 'c3', tipo: 'number', ph: 'Ex.: 5', attrs: 'max="100"' })}
+            <div class="campo c3"><span>Valor da comissão</span><output class="calculo" id="comissao-valor" for="f-captacao-comissao f-preco"></output><small id="comissao-ajuda"></small></div>
             <label class="marcar c12"><input type="checkbox" data-campo="captacao.exclusividade"> Captação com exclusividade</label>
             ${campo('proprietario.observacoes', 'Observações', { tipo: 'textarea', cls: 'c12', attrs: 'style="min-height:90px"', ph: 'Chaves, horários de visita, condições de negociação…' })}
           </div></section>
@@ -472,7 +475,7 @@ function telaForm(codigo) {
     };
     por('endereco.rua', r.logradouro); por('bairro', r.bairro); por('endereco.cidade', r.localidade, true); por('endereco.uf', r.uf, true);
     aviso.textContent = r.bairro && r.logradouro ? 'Endereço encontrado. Confira o bairro.' : 'CEP geral: complete o que faltou.';
-    marcarSujo();
+    pintarMapa(); marcarSujo();
   }
   const marcarSujo = () => { S.form.sujo = true; $('#estado').textContent = 'Alterações não salvas'; atualizarPend(); };
   form.addEventListener('input', (e) => {
@@ -486,8 +489,32 @@ function telaForm(codigo) {
     if (el.name === 'car') d.caracteristicas = $$('input[name="car"]:checked').map((c) => c.value);
     if (el.id === 'f-endereco-cep') { const n = el.value.replace(/\D/g, '').slice(0, 8); el.value = n.length > 5 ? n.slice(0, 5) + '-' + n.slice(5) : n; d.endereco.cep = el.value; preencherCep(n); }
     if (el.id === 'f-descricao') contar();
+    if (el.id === 'f-preco' || el.id === 'f-captacao-comissao') calcularComissao();
+    if (el.id === 'f-bairro' || el.dataset.campo?.startsWith('endereco.')) agendarMapa();
     marcarSujo();
   });
+  const calcularComissao = () => {
+    const pct = d.captacao.comissao, valido = pct > 0 && pct <= 100;
+    $('#comissao-valor').textContent = valido && d.preco ? (Math.round(d.preco * pct) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : '—';
+    $('#comissao-ajuda').textContent = pct > 100 ? 'A porcentagem vai até 100.' : !d.preco ? 'Informe o valor de venda.' : !valido ? 'Informe a porcentagem.' : `Sobre ${moeda(d.preco)}`;
+  };
+  calcularComissao();
+  // Mapa só da equipe. O iframe é trocado inteiro para não encher o botão Voltar do navegador.
+  let esperaMapa, mapaAtual = '';
+  const pintarMapa = () => {
+    const box = $('#mapa'); if (!box) return;
+    const e = d.endereco, txt = (v) => String(v || '').trim(); const cep = /^\d{5}-?\d{3}$/.test(txt(e.cep)) ? txt(e.cep) : '';
+    const cidade = `${txt(e.cidade) || 'Teresópolis'} - ${txt(e.uf) || 'RJ'}`; const rua = txt(e.rua), bairro = txt(d.bairro);
+    const q = (rua ? [rua, txt(e.numero), bairro, cidade, cep, 'Brasil'] : cep ? [cep, cidade, 'Brasil'] : [bairro && `Bairro ${bairro}`, cidade, 'Brasil']).filter(Boolean).join(', ');
+    const zoom = rua && txt(e.numero) ? 17 : rua || cep ? 16 : bairro ? 14 : 12;
+    $('#mapa-nota').textContent = 'Este mapa só a equipe vê. ' + { bairro: 'No site, o mapa mostra só o bairro.', rua: 'No site, o mapa mostra a rua, sem o número.', completo: 'No site, o mapa mostra o endereço completo.' }[e.exibir || 'bairro'];
+    if (q === mapaAtual) return; mapaAtual = q;
+    const f = document.createElement('iframe'); f.title = 'Mapa do imóvel'; f.referrerPolicy = 'no-referrer-when-downgrade'; f.allowFullscreen = true;
+    f.src = `https://maps.google.com/maps?q=${encodeURIComponent(q)}&z=${zoom}&hl=pt-BR&output=embed`;
+    box.replaceChildren(f);
+  };
+  const agendarMapa = () => { clearTimeout(esperaMapa); esperaMapa = setTimeout(pintarMapa, 900); };
+  pintarMapa();
   const contar = () => { const n = (d.descricao || '').length; $('#contador').textContent = `${n} de 3.000 caracteres${n && n < 300 ? ' · descrições com mais de 300 caracteres convertem melhor nos portais' : ''}`; };
   contar();
   const tipoMuda = () => { const semCom = SEM_COMODOS.includes(d.tipo); ['quartos', 'suites', 'banheiros', 'vagasCobertas'].forEach((n) => { $('#f-' + n).closest('.campo').hidden = semCom; }); };
@@ -583,6 +610,7 @@ function telaForm(codigo) {
       if (d.negocio !== 'locacao' && !d.preco) erro('preco', 'Informe o valor de venda.');
       if (d.negocio !== 'venda' && !d.precoLocacao) erro('precoLocacao', 'Informe o aluguel.');
     }
+    if (d.captacao.comissao != null && (d.captacao.comissao < 0 || d.captacao.comissao > 100)) erro('captacao.comissao', 'Use um número de 0 a 100.');
     if (d.suites != null && d.quartos != null && d.suites > d.quartos) erro('suites', 'Mais suítes do que quartos.');
     if (d.video && !/^https:\/\/(www\.)?(youtube\.com|youtu\.be)\//.test(d.video)) erro('video', 'Cole um link do YouTube começando com https://');
     if (erros.length) { erros[0]?.focus(); toast('Confira os campos destacados.'); return; }

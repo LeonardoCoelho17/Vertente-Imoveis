@@ -84,7 +84,7 @@ for (const f of ['js/formularios.js', 'js/imovel.js']) await gravar(f, preencher
 // Uma página por imóvel, com título, descrição e conteúdo próprios
 for (const i of imoveis) {
   const aluguel = i.negocio === 'locacao';
-  const titulo = `${i.titulo} | ${i.bairro}, Teresópolis | Vertente Imóveis`;
+  const titulo = `${i.titulo} | ${i.bairro}, ${i.cidade || 'Teresópolis'} | Vertente Imóveis`;
   const resumo = [aluguel ? 'Para alugar' : 'À venda', i.preco && moeda(i.preco) + (aluguel ? '/mês' : ''), i.area && `${i.area.toLocaleString('pt-BR')} m²`, i.quartos && `${i.quartos} quarto${i.quartos > 1 ? 's' : ''}`].filter(Boolean).join(' · ');
   const texto = `${resumo}. ${i.descricao[0] || ''}`;
   const descricao = texto.length > 158 ? texto.slice(0, 157).replace(/\s+\S*$/, '') + '…' : texto;
@@ -102,7 +102,7 @@ for (const i of imoveis) {
   <script>window.IMOVEL_CODIGO = ${js(i.codigo)};</script>
 </head>`);
   h = trocar(h, 'Carregando imóvel…', esc(i.titulo));
-  h = trocar(h, /(?<=id="local">)/, esc(`${i.tipo} · ${i.bairro} · Teresópolis, RJ`));
+  h = trocar(h, /(?<=id="local">)/, esc(`${i.tipo} · ${i.bairro} · ${i.cidade || 'Teresópolis'}, ${i.uf || 'RJ'}`));
   h = trocar(h, /(?<=id="descricao">)/, i.descricao.map((p) => `<p>${esc(p)}</p>`).join(''));
   h = trocar(h, /(?<=id="preco">)/, i.preco ? moeda(i.preco) : 'Sob consulta');
   await gravar(decodeURIComponent(i.url) + 'index.html', h);

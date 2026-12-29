@@ -90,7 +90,7 @@ function card(i) {
         </button>
       </div>
       <a href="${linkImovel(i)}" class="card__info">
-        <div class="card__linha"><p class="card__local">${esc(i.bairro)} · Teresópolis</p><span class="card__codigo">Cód. ${esc(i.codigo)}</span></div>
+        <div class="card__linha"><p class="card__local">${esc(i.bairro)} · ${esc(i.cidade || 'Teresópolis')}</p><span class="card__codigo">Cód. ${esc(i.codigo)}</span></div>
         <h2 class="card__titulo">${esc(i.titulo)}</h2>
         <p class="card__tipo">${esc(i.tipo)}</p>
         <p class="card__preco">${i.preco != null ? moeda(i.preco) + sufixo : 'Valor sob consulta'}</p>

@@ -27,7 +27,7 @@
           ${i.selo ? `<span class="card__selo">${escHtml(i.selo)}</span>` : ''}
         </div>
         <a href="${linkImovel(i)}" class="card__info">
-          <p class="card__local">${escHtml(i.bairro)} · Teresópolis</p>
+          <p class="card__local">${escHtml(i.bairro)} · ${escHtml(i.cidade || 'Teresópolis')}</p>
           <h3 class="card__titulo">${escHtml(i.titulo)}</h3>
           <p class="card__detalhes">${dados.length ? dados.join(' · ') : 'Detalhes sob consulta'}</p>
           <p class="card__preco">${i.preco != null ? moeda(i.preco) + mes : 'Valor sob consulta'}</p>

@@ -5,6 +5,13 @@ const num = (v) => Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 2 
 const paragrafos = (t) => String(t || '').split(/\n\s*\n/).map((p) => p.replace(/\s*\n\s*/g, ' ').trim()).filter(Boolean);
 const outras = (i) => String(i.outras || '').split(',').map((s) => s.trim()).filter(Boolean);
 
+// Texto da busca no mapa. Usa só o que a view já liberou: rua e número vêm vazios quando é "só o bairro".
+function lugarNoMapa(i) {
+  const e = i.endereco || {}; const cidade = `${e.cidade || 'Teresópolis'} - ${e.uf || 'RJ'}`;
+  if (!e.rua) return { q: [i.bairro && `Bairro ${i.bairro}`, cidade, 'Brasil'].filter(Boolean).join(', '), zoom: i.bairro ? 14 : 12, precisao: 'bairro' };
+  return { q: [e.rua, e.numero, i.bairro, cidade, 'Brasil'].filter(Boolean).join(', '), zoom: e.numero ? 17 : 16, precisao: e.numero ? 'exata' : 'rua' };
+}
+
 export function paraSite(linha, urlFoto) {
   const i = { ...linha.dados, codigo: linha.codigo, negocio: linha.negocio };
   const caracteristicas = {};
@@ -25,6 +32,7 @@ export function paraSite(linha, urlFoto) {
     emCondominio: i.emCondominio || !!i.condominio, descricao: paragrafos(i.descricao), caracteristicas, ficha,
     fotos: i.fotos.map((f, n) => ({ src: urlFoto(f.pequena || f.grande), grande: urlFoto(f.grande), alt: f.legenda || `${i.tipo} no ${i.bairro}, foto ${n + 1}` })),
     selo: i.selo || (i.destaque ? 'Destaque' : null), destaque: !!i.destaque, video: /(?:v=|youtu\.be\/|embed\/|shorts\/)([\w-]{11})/.exec(i.video || '')?.[1],
+    mapa: lugarNoMapa(i), cidade: i.endereco?.cidade || 'Teresópolis', uf: i.endereco?.uf || 'RJ',
     real: true, data: Date.parse(linha.atualizado_em)
   };
   return Object.fromEntries(Object.entries(o).filter(([, v]) => v != null && v !== ''));

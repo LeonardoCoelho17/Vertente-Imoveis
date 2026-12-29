@@ -1101,7 +1101,9 @@ input, select, button, textarea { font: inherit; }
 .imovel-midia__painel[hidden] { display: none; }
 .imovel-midia__painel .imovel-galeria { height: 100%; }
 .imovel-midia__painel iframe { width: 100%; height: 100%; border: 0; display: block; }
-.imovel-midia__legenda { position: absolute; left: 16px; bottom: 16px; margin: 0; padding: 8px 14px; border-radius: 999px; background: rgba(255,255,255,.95); font-size: 13px; color: var(--texto-2); box-shadow: 0 4px 18px rgba(28,20,22,.14); }
+.imovel-midia__legenda { flex: none; margin: 0; padding: 10px 16px; background: #fff; border-top: 1px solid var(--areia-2); font-size: 13px; color: var(--texto-2); }
+#painel-mapa:not([hidden]) { display: flex; flex-direction: column; }
+#painel-mapa iframe { flex: 1; min-height: 0; height: auto; }
 .imovel-midia__aviso { height: 100%; display: grid; place-content: center; justify-items: center; gap: 10px; padding: 24px; text-align: center; }
 .imovel-midia__aviso svg { color: var(--vinho); }
 .imovel-midia__aviso h3 { margin: 4px 0 0; font-family: var(--fonte-titulo); font-size: 22px; font-weight: 600; color: var(--texto); }

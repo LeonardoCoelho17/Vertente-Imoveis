@@ -120,10 +120,13 @@ try {
   await p.goto(SITE + '/painel/#/novo'); await p.waitForSelector('#f-codigo'); assert.equal(await p.inputValue('#f-codigo'), 'VT001');
   const cep = async (n, texto) => { await p.fill('#f-endereco-cep', n); await p.getByText(texto).waitFor(); return Promise.all(['endereco-rua', 'bairro', 'endereco-cidade', 'endereco-uf'].map((c) => p.inputValue('#f-' + c))); };
   assert.deepEqual(await cep('25900001', 'Endereço encontrado'), ['Rua Um', 'Alto', 'Teresópolis', 'RJ']);
+  const mapa = async (re) => { await p.waitForFunction((r) => new RegExp(r).test(decodeURIComponent(document.querySelector('#mapa iframe').src)), re); };
+  await mapa('q=Rua Um, Alto, Teresópolis - RJ, 25900-001, Brasil&z=16'); await p.fill('#f-endereco-numero', '10'); await mapa('Rua Um, 10, Alto.*z=17');
+  await p.fill('#f-preco', '2350000'); await p.fill('#f-captacao-comissao', '5.5'); assert.match(await p.innerText('#comissao-valor'), /^R\$\s129\.250,00$/); await p.fill('#f-captacao-comissao', '150'); assert.equal(await p.innerText('#comissao-valor'), '—'); await p.fill('#f-captacao-comissao', '6'); assert.match(await p.innerText('#comissao-valor'), /141\.000,00/);
   await p.fill('#f-bairro', 'Meu bairro'); assert.deepEqual(await cep('25900002', 'Endereço encontrado'), ['Rua Dois', 'Meu bairro', 'Outra', 'SP']);
   await cep('25900003', 'CEP geral'); await cep('99999999', 'CEP não encontrado'); await foto(p, 'cep');
   await cep('25900001', 'Endereço encontrado'); sql("insert into imoveis(codigo,status,negocio) values('VT001','rascunho','venda')"); await p.click('#salvar'); await p.getByText('Troquei para VT002').waitFor(); await p.click('#salvar'); await p.waitForURL(/imovel\/VT002/);
-  assert.equal(sql("select endereco->>'cep' from imoveis_privado where codigo='VT002'"), '25900-001'); assert.equal(sql("select dados ? 'endereco' from imoveis where codigo='VT002'"), 'f'); sql("delete from imoveis where codigo like 'VT%'"); passou('código automático e endereço pelo CEP');
+  assert.equal(sql("select endereco->>'cep' from imoveis_privado where codigo='VT002'"), '25900-001'); assert.equal(sql("select dados ? 'endereco' from imoveis where codigo='VT002'"), 'f'); assert.equal(sql("select captacao->>'comissao' from imoveis_privado where codigo='VT002'"), '6'); assert.equal(sql("select count(*) from imoveis where dados::text ~ 'comissao'"), '0'); sql("delete from imoveis where codigo like 'VT%'"); passou('código automático, endereço pelo CEP, mapa e comissão');
 
   const tk = jwt({ role: 'authenticated', sub: intruso }), eq = jwt({ role: 'authenticated', sub: membro });
   for (const t of ['imoveis', 'imoveis_privado', 'leads', 'lead_eventos', 'config', 'equipe']) { assert.ok((await rest(t, null)).status >= 401, t); assert.deepEqual(await (await rest(t, tk)).json(), [], t); }

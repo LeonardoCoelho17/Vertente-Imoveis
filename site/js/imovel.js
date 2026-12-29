@@ -23,7 +23,7 @@
   } else {
     const locacao = i.negocio === 'locacao';
     const fotos = fotosDoImovel(i);
-    const local = `${i.bairro} · Teresópolis, RJ`;
+    const local = `${i.bairro} · ${i.cidade || 'Teresópolis'}, ${i.uf || 'RJ'}`;
 
     document.title = `${i.titulo} | Vertente Imóveis`;
 
@@ -82,7 +82,7 @@
       if (i.quartos) partes.push(plural(i.quartos, 'quarto', 'quartos'));
       if (i.suites) partes.push(plural(i.suites, 'suíte', 'suítes'));
       if (i.vagas) partes.push(plural(i.vagas, 'vaga', 'vagas'));
-      $('descricao').innerHTML = `<p>${escHtml(i.tipo)} no ${escHtml(i.bairro)}, em Teresópolis${partes.length ? ', com ' + partes.join(', ') : ''}.</p>
+      $('descricao').innerHTML = `<p>${escHtml(i.tipo)} no ${escHtml(i.bairro)}, em ${escHtml(i.cidade || 'Teresópolis')}${partes.length ? ', com ' + partes.join(', ') : ''}.</p>
         ${i.real ? '' : `<p class="imovel-exemplo">Imóvel de exemplo para visualizar o layout. A descrição completa virá do cadastro no CRM.</p>`}`;
     }
 
@@ -148,7 +148,7 @@
 
 
     // ---------- Abas: fotos, mapa, vídeo ----------
-    const lugar = `${i.bairro}, Teresópolis - RJ`;
+    const lugar = `${i.bairro}, ${i.cidade || 'Teresópolis'} - ${i.uf || 'RJ'}`;
     const loc = i.localizacao; // { lat, lng } — só quando o proprietário autoriza mostrar o endereço
     const iframe = (src, titulo) => `<iframe src="${src}" title="${escHtml(titulo)}" loading="lazy" allowfullscreen referrerpolicy="no-referrer-when-downgrade"></iframe>`;
     const avisoMidia = (icone, titulo, texto, botao) => `
@@ -158,9 +158,10 @@
       </div>`;
     const conteudoAba = {
       mapa: () => {
-        const q = loc ? `${loc.lat},${loc.lng}` : lugar;
-        return iframe(`https://maps.google.com/maps?q=${encodeURIComponent(q)}&z=${loc ? 16 : 14}&output=embed`, `Mapa: ${lugar}`) +
-          (loc ? '' : '<p class="imovel-midia__legenda">Localização aproximada do bairro. O endereço exato é enviado na confirmação da visita.</p>');
+        const m = loc ? { q: `${loc.lat},${loc.lng}`, zoom: 16, precisao: 'exata' } : i.mapa || { q: `Bairro ${lugar}, Brasil`, zoom: 14, precisao: 'bairro' };
+        const legenda = { bairro: 'Localização aproximada do bairro. O endereço exato é enviado na confirmação da visita.', rua: 'O mapa mostra a rua. O número é enviado na confirmação da visita.' }[m.precisao];
+        return iframe(`https://maps.google.com/maps?q=${encodeURIComponent(m.q)}&z=${m.zoom}&hl=pt-BR&output=embed`, `Mapa: ${lugar}`) +
+          (legenda ? `<p class="imovel-midia__legenda">${legenda}</p>` : '');
       },
       video: () => i.video
         ? iframe(`https://www.youtube-nocookie.com/embed/${encodeURIComponent(i.video)}?rel=0`, `Vídeo: ${i.titulo}`)
@@ -293,7 +294,7 @@
       return `<article class="card card--vitrine">
         <div class="card__foto">${htmlFotos(x)}${x.selo ? `<span class="card__selo">${escHtml(x.selo)}</span>` : ''}</div>
         <a href="${linkImovel(x)}" class="card__info">
-          <p class="card__local">${escHtml(x.bairro)} · Teresópolis</p>
+          <p class="card__local">${escHtml(x.bairro)} · ${escHtml(x.cidade || 'Teresópolis')}</p>
           <h3 class="card__titulo">${escHtml(x.titulo)}</h3>
           <p class="card__detalhes">${d.join(' · ')}</p>
           <p class="card__preco">${x.preco != null ? moeda(x.preco) + (x.negocio === 'locacao' ? '<span>/mês</span>' : '') : 'Valor sob consulta'}</p>
