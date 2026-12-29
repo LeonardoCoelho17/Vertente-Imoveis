@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" preserveAspectRatio="xMidYMid slice">
+<rect width="800" height="600" fill="#E6DCD6"/>
+<circle cx="610" cy="140" r="46" fill="#F6ECE3"/>
+<path d="M0 300 L140 220 L250 260 L380 150 L420 90 L445 150 L560 230 L700 190 L800 230 L800 600 L0 600Z" fill="#B99694"/>
+<path d="M0 420 L800 330 L800 600 L0 600Z" fill="#6F7F5E"/>
+<path d="M0 470 L800 390 L800 600 L0 600Z" fill="#5C6B4D"/>
+<polygon points="230,400 560,360 560,250 230,300" fill="#3B2A2B"/>
+<polygon points="250,400 540,366 540,275 250,318" fill="#A8BCC2"/>
+<line x1="347" y1="306" x2="347" y2="390" stroke="#3B2A2B" stroke-width="6"/>
+<line x1="444" y1="291" x2="444" y2="378" stroke="#3B2A2B" stroke-width="6"/>
+<polygon points="215,402 575,358 575,372 215,416" fill="#D9CCBF"/>
+<polygon points="210,300 580,244 585,232 205,288" fill="#490312"/>
+<polygon points="90,330 62,420 118,420" fill="#3F5236"/><rect x="86" y="418" width="8" height="20" fill="#4A3426"/><polygon points="140,350 112,440 168,440" fill="#3F5236"/><rect x="136" y="438" width="8" height="20" fill="#4A3426"/><polygon points="660,300 632,390 688,390" fill="#3F5236"/><rect x="656" y="388" width="8" height="20" fill="#4A3426"/><polygon points="720,290 692,380 748,380" fill="#3F5236"/><rect x="716" y="378" width="8" height="20" fill="#4A3426"/><polygon points="760,310 732,400 788,400" fill="#3F5236"/><rect x="756" y="398" width="8" height="20" fill="#4A3426"/>
+</svg>

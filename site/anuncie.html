@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Anuncie seu imóvel | Vertente Imóveis</title>
+  <meta name="description" content="Venda ou alugue seu imóvel em Teresópolis com a Vertente: avaliação por dados, material profissional e compradores de dentro e de fora da cidade.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="topo">
+    <div class="container topo__inner">
+      <a href="/" class="topo__logo" aria-label="Vertente Imóveis — início">
+        <img src="/img/logo-vertente.png" alt="Vertente">
+      </a>
+      <button class="menu-toggle" type="button" aria-label="Abrir menu" aria-expanded="false" aria-controls="menu-principal">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+      <nav class="menu" id="menu-principal" aria-label="Principal">
+        <a href="/comprar.html">Comprar</a>
+        <a href="/alugar.html">Alugar</a>
+        <a href="#">Lançamentos</a>
+        <a href="/anuncie.html" aria-current="page">Anuncie seu imóvel</a>
+        <a href="#">Sobre</a>
+        <a href="/contato.html" class="btn btn--vinho">Fale conosco</a>
+      </nav>
+    </div>
+  </header>
+
+  
+  <main>
+
+    <section class="anuncie-hero">
+      <div class="container anuncie-hero__inner">
+        <div class="anuncie-hero__texto">
+          <nav class="trilha trilha--clara" aria-label="Você está em"><a href="/">Início</a> <span aria-hidden="true">/</span> Anuncie seu imóvel</nav>
+          <h1>Seu imóvel apresentado a quem realmente pode comprar.</h1>
+          <p>Avaliamos com dados, produzimos um material à altura do imóvel e levamos até compradores de Teresópolis e de fora da cidade.</p>
+          <a href="#form-anuncie" class="btn btn--branco">Cadastrar meu imóvel</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="container metodo metodo--anuncie">
+      <div class="metodo__intro">
+        <p class="sobretitulo">Como funciona</p>
+        <h2 class="titulo-secao">Do primeiro contato à escritura, com método.</h2>
+        <p class="metodo__texto">Grande parte dos compradores de alto padrão na serra vem de fora. Por isso, o anúncio precisa convencer antes da primeira visita.</p>
+      </div>
+      <ol class="metodo__lista">
+        <li class="metodo__item">
+          <span class="metodo__numero">01</span>
+          <h3>Avaliação por dados</h3>
+          <p>Definimos o preço com base em comparativos reais da região, para vender no prazo certo e pelo valor certo.</p>
+        </li>
+        <li class="metodo__item">
+          <span class="metodo__numero">02</span>
+          <h3>Material profissional</h3>
+          <p>Fotos e vídeos profissionais e uma descrição que mostra o que o imóvel tem de melhor.</p>
+        </li>
+        <li class="metodo__item">
+          <span class="metodo__numero">03</span>
+          <h3>Divulgação qualificada</h3>
+          <p>Site, principais portais e nossa base de clientes, incluindo compradores do Rio e de outras cidades.</p>
+        </li>
+        <li class="metodo__item">
+          <span class="metodo__numero">04</span>
+          <h3>Segurança até o fim</h3>
+          <p>Filtramos interessados, acompanhamos visitas e propostas e cuidamos da documentação até a escritura.</p>
+        </li>
+      </ol>
+    </section>
+
+    <section class="container pagina-form pagina-form--anuncie" id="form-anuncie">
+      <div class="form-intro">
+        <p class="sobretitulo">Cadastre seu imóvel</p>
+        <h2 class="titulo-secao">Conte sobre o imóvel</h2>
+        <p>Com essas informações já conseguimos preparar uma primeira avaliação. Depois combinamos uma visita.</p>
+      </div>
+
+      <div class="form-cartao">
+        <form id="form-anuncie-dados" novalidate data-whatsapp="Olá! Quero anunciar meu imóvel com a Vertente." data-sucesso="sucesso-anuncie">
+          <input class="armadilha" type="text" name="site" tabindex="-1" autocomplete="off" aria-hidden="true">
+          <h3 class="form-secao">Seus dados</h3>
+          <div class="form-grade">
+            <div class="campo campo--largo"><label>Nome<input type="text" name="nome" data-rotulo="Nome" autocomplete="name" required><span class="campo__erro">Informe seu nome.</span></label></div>
+            <div class="campo"><label>WhatsApp ou telefone<input type="tel" name="telefone" data-rotulo="Telefone" autocomplete="tel" inputmode="tel" placeholder="(21) 99999-9999" required pattern="\(\d{2}\) \d{4,5}-\d{4}"><span class="campo__erro">Informe um telefone com DDD.</span></label></div>
+            <div class="campo"><label>E-mail<input type="email" name="email" data-rotulo="E-mail" autocomplete="email"><span class="campo__erro">Confira o e-mail.</span></label></div>
+          </div>
+
+          <h3 class="form-secao">Sobre o imóvel</h3>
+          <div class="form-grade">
+            <fieldset class="campo campo--largo">
+              <legend>O que você deseja?</legend>
+              <div class="chips">
+                <label class="chip"><input type="radio" name="finalidade" value="Vender" data-rotulo="Finalidade" checked><span>Vender</span></label>
+                <label class="chip"><input type="radio" name="finalidade" value="Alugar" data-rotulo="Finalidade"><span>Alugar</span></label>
+                <label class="chip"><input type="radio" name="finalidade" value="Vender ou alugar" data-rotulo="Finalidade"><span>Ainda não sei</span></label>
+              </div>
+            </fieldset>
+            <div class="campo"><label>Tipo de imóvel<select name="tipo" data-rotulo="Tipo" required>
+                <option value="">Selecione</option>
+                <option>Casa</option>
+                <option>Casa em condomínio</option>
+                <option>Apartamento</option>
+                <option>Cobertura</option>
+                <option>Terreno</option>
+                <option>Sítio ou fazenda</option>
+                <option>Comercial</option>
+              </select><span class="campo__erro">Escolha o tipo.</span></label></div>
+            <div class="campo"><label>Bairro<input type="text" name="bairro" data-rotulo="Bairro" list="bairros-anuncie" required><datalist id="bairros-anuncie"><option value="Agriões"><option value="Alto"><option value="Carlos Guinle"><option value="Comary"><option value="Golfe"><option value="Iucas"><option value="Parque do Imbuí"><option value="Quebra Frascos"><option value="Várzea"></datalist><span class="campo__erro">Informe o bairro.</span></label></div>
+            <div class="campo campo--curto"><label>Área construída (m²)<input type="number" name="area" data-rotulo="Área (m²)" min="0" inputmode="numeric"></label></div>
+            <div class="campo campo--curto"><label>Quartos<input type="number" name="quartos" data-rotulo="Quartos" min="0" max="20" inputmode="numeric"></label></div>
+            <div class="campo campo--curto"><label>Suítes<input type="number" name="suites" data-rotulo="Suítes" min="0" max="20" inputmode="numeric"></label></div>
+            <div class="campo campo--curto"><label>Vagas<input type="number" name="vagas" data-rotulo="Vagas" min="0" max="20" inputmode="numeric"></label></div>
+            <div class="campo campo--largo"><label><span>Valor pretendido <span class="opcional">(opcional)</span></span><input type="text" name="valor" data-rotulo="Valor pretendido" placeholder="Se ainda não sabe, deixe em branco"></label></div>
+            <div class="campo campo--largo"><label>Conte mais sobre o imóvel<textarea name="descricao" data-rotulo="Descrição" rows="4" placeholder="Ex.: condomínio com segurança, vista para a serra, reformado em 2023..."></textarea></label></div>
+            <div class="campo campo--check"><label class="check"><input type="checkbox" name="lgpd" required><span>Autorizo a Vertente a usar estes dados para entrar em contato comigo, conforme a <a href="/privacidade.html">Política de privacidade</a>.</span></label><span class="campo__erro">Precisamos da sua autorização para responder.</span></div>
+          </div>
+          <button type="submit" class="btn btn--vinho form-enviar">Enviar cadastro</button>
+        </form>
+        <div class="sucesso" id="sucesso-anuncie" hidden tabindex="-1">
+            <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#490312" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6"/></svg>
+            <h2>Sua mensagem está pronta</h2>
+            <p>Toque no botão abaixo para enviar o cadastro pelo nosso WhatsApp. Retornamos para combinar a avaliação.</p>
+            <a href="#" class="btn btn--vinho" data-link-whatsapp target="_blank" rel="noopener">Enviar pelo WhatsApp</a>
+            <button type="button" class="filtros__limpar" data-voltar>Voltar e editar</button>
+          </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Rodapé -->
+  <footer class="rodape">
+    <div class="container rodape__inner">
+      <div class="rodape__colunas">
+        <div class="rodape__marca">
+          <img src="/img/logo-vertente-branco.png" alt="Vertente">
+          <p>Negócios Imobiliários</p>
+        </div>
+        <div>
+          <h3>Imóveis</h3>
+          <a href="/comprar.html">Comprar</a>
+          <a href="/alugar.html">Alugar</a>
+          <a href="#">Lançamentos</a>
+          <a href="/anuncie.html">Anuncie seu imóvel</a>
+        </div>
+        <div>
+          <h3>Vertente</h3>
+          <a href="#">Sobre nós</a>
+          <a href="/#como-trabalhamos">Como trabalhamos</a>
+          <a href="/privacidade.html">Política de privacidade</a>
+        </div>
+        <div>
+          <h3>Atendimento</h3>
+          <p>[WhatsApp]</p>
+          <p>[E-mail]</p>
+          <p>[Endereço], Teresópolis – RJ</p>
+        </div>
+      </div>
+      <div class="rodape__base">
+        <span>© 2026 Vertente Negócios Imobiliários</span>
+        <span>CRECI [número] J</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- WhatsApp: troque 55DDNUMERO pelo número com DDD -->
+  <a href="https://wa.me/55DDNUMERO" class="whatsapp" aria-label="Falar pelo WhatsApp" target="_blank" rel="noopener">
+    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-12.5 7.4L3 20.5l1.6-5.3A8.5 8.5 0 1 1 21 11.5z"/></svg>
+  </a>
+
+  <script src="/js/config.js"></script>
+  <script src="/js/enviar.js"></script>
+  <script src="/js/main.js"></script>
+  <script src="/js/formularios.js"></script>
+</body>
+</html>

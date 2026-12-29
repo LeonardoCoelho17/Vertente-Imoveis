@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fale conosco | Vertente Imóveis</title>
+  <meta name="description" content="Fale com a Vertente Imóveis pelo WhatsApp, telefone ou e-mail. Atendimento em Teresópolis e para quem decide a distância.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="topo">
+    <div class="container topo__inner">
+      <a href="/" class="topo__logo" aria-label="Vertente Imóveis — início">
+        <img src="/img/logo-vertente.png" alt="Vertente">
+      </a>
+      <button class="menu-toggle" type="button" aria-label="Abrir menu" aria-expanded="false" aria-controls="menu-principal">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+      <nav class="menu" id="menu-principal" aria-label="Principal">
+        <a href="/comprar.html">Comprar</a>
+        <a href="/alugar.html">Alugar</a>
+        <a href="#">Lançamentos</a>
+        <a href="/anuncie.html">Anuncie seu imóvel</a>
+        <a href="#">Sobre</a>
+        <a href="/contato.html" class="btn btn--vinho" aria-current="page">Fale conosco</a>
+      </nav>
+    </div>
+  </header>
+
+  
+  <main>
+
+    <section class="listagem-topo">
+      <div class="container">
+        <nav class="trilha" aria-label="Você está em"><a href="/">Início</a> <span aria-hidden="true">/</span> Fale conosco</nav>
+        <h1>Fale conosco</h1>
+        <p>Conte o que você procura. Respondemos pelo canal que preferir, inclusive com visita por vídeo para quem está fora da cidade.</p>
+      </div>
+    </section>
+
+    <section class="container pagina-form">
+
+      <div class="form-cartao">
+        <form id="form-contato" novalidate data-whatsapp="Olá! Vim pelo site da Vertente." data-sucesso="sucesso-contato">
+          <input class="armadilha" type="text" name="site" tabindex="-1" autocomplete="off" aria-hidden="true">
+          <div class="form-grade">
+            <div class="campo campo--largo"><label>Nome<input type="text" name="nome" data-rotulo="Nome" autocomplete="name" required><span class="campo__erro">Informe seu nome.</span></label></div>
+            <div class="campo"><label>WhatsApp ou telefone<input type="tel" name="telefone" data-rotulo="Telefone" autocomplete="tel" inputmode="tel" placeholder="(21) 99999-9999" required pattern="\(\d{2}\) \d{4,5}-\d{4}"><span class="campo__erro">Informe um telefone com DDD.</span></label></div>
+            <div class="campo"><label>E-mail<input type="email" name="email" data-rotulo="E-mail" autocomplete="email"><span class="campo__erro">Confira o e-mail.</span></label></div>
+            <div class="campo campo--largo"><label>Assunto<select name="assunto" data-rotulo="Assunto" required>
+                <option value="">Selecione</option>
+                <option value="comprar">Quero comprar um imóvel</option>
+                <option value="alugar">Quero alugar um imóvel</option>
+                <option value="video">Quero agendar uma visita por vídeo</option>
+                <option value="anunciar">Quero vender ou alugar meu imóvel</option>
+                <option value="outro">Outro assunto</option>
+              </select><span class="campo__erro">Escolha um assunto.</span></label></div>
+            <div class="campo campo--largo"><label>Mensagem<textarea name="mensagem" data-rotulo="Mensagem" rows="5" placeholder="Ex.: procuro casa em condomínio no Comary, 3 suítes, até R$ 2 milhões."></textarea></label></div>
+            <fieldset class="campo campo--largo">
+              <legend>Como prefere ser contatado?</legend>
+              <div class="chips">
+                <label class="chip"><input type="radio" name="preferencia" value="WhatsApp" data-rotulo="Prefere contato por" checked><span>WhatsApp</span></label>
+                <label class="chip"><input type="radio" name="preferencia" value="Ligação" data-rotulo="Prefere contato por"><span>Ligação</span></label>
+                <label class="chip"><input type="radio" name="preferencia" value="E-mail" data-rotulo="Prefere contato por"><span>E-mail</span></label>
+              </div>
+            </fieldset>
+            <div class="campo campo--check"><label class="check"><input type="checkbox" name="lgpd" required><span>Autorizo a Vertente a usar estes dados para entrar em contato comigo, conforme a <a href="/privacidade.html">Política de privacidade</a>.</span></label><span class="campo__erro">Precisamos da sua autorização para responder.</span></div>
+          </div>
+          <button type="submit" class="btn btn--vinho form-enviar">Enviar mensagem</button>
+        </form>
+        <div class="sucesso" id="sucesso-contato" hidden tabindex="-1">
+            <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#490312" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6"/></svg>
+            <h2>Sua mensagem está pronta</h2>
+            <p>Toque no botão abaixo para enviá-la pelo nosso WhatsApp. Respondemos em horário comercial.</p>
+            <a href="#" class="btn btn--vinho" data-link-whatsapp target="_blank" rel="noopener">Enviar pelo WhatsApp</a>
+            <button type="button" class="filtros__limpar" data-voltar>Voltar e editar</button>
+          </div>
+      </div>
+
+      <aside class="contato-canais" aria-label="Outros canais">
+        <div class="canal">
+          <h2>WhatsApp</h2>
+          <p>[WhatsApp com DDD]</p>
+          <a href="https://wa.me/55DDNUMERO" class="btn btn--contorno" target="_blank" rel="noopener">Abrir conversa</a>
+        </div>
+        <div class="canal">
+          <h2>E-mail</h2>
+          <p>[E-mail]</p>
+        </div>
+        <div class="canal">
+          <h2>Escritório</h2>
+          <p>[Endereço]<br>Teresópolis – RJ</p>
+          <p class="canal__nota">Atendimento presencial com hora marcada.</p>
+        </div>
+        <div class="canal">
+          <h2>Horário</h2>
+          <p>[Dias e horários de atendimento]</p>
+        </div>
+      </aside>
+
+    </section>
+
+  </main>
+
+  <!-- Rodapé -->
+  <footer class="rodape">
+    <div class="container rodape__inner">
+      <div class="rodape__colunas">
+        <div class="rodape__marca">
+          <img src="/img/logo-vertente-branco.png" alt="Vertente">
+          <p>Negócios Imobiliários</p>
+        </div>
+        <div>
+          <h3>Imóveis</h3>
+          <a href="/comprar.html">Comprar</a>
+          <a href="/alugar.html">Alugar</a>
+          <a href="#">Lançamentos</a>
+          <a href="/anuncie.html">Anuncie seu imóvel</a>
+        </div>
+        <div>
+          <h3>Vertente</h3>
+          <a href="#">Sobre nós</a>
+          <a href="/#como-trabalhamos">Como trabalhamos</a>
+          <a href="/privacidade.html">Política de privacidade</a>
+        </div>
+        <div>
+          <h3>Atendimento</h3>
+          <p>[WhatsApp]</p>
+          <p>[E-mail]</p>
+          <p>[Endereço], Teresópolis – RJ</p>
+        </div>
+      </div>
+      <div class="rodape__base">
+        <span>© 2026 Vertente Negócios Imobiliários</span>
+        <span>CRECI [número] J</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- WhatsApp: troque 55DDNUMERO pelo número com DDD -->
+  <a href="https://wa.me/55DDNUMERO" class="whatsapp" aria-label="Falar pelo WhatsApp" target="_blank" rel="noopener">
+    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-12.5 7.4L3 20.5l1.6-5.3A8.5 8.5 0 1 1 21 11.5z"/></svg>
+  </a>
+
+  <script src="/js/config.js"></script>
+  <script src="/js/enviar.js"></script>
+  <script src="/js/main.js"></script>
+  <script src="/js/formularios.js"></script>
+</body>
+</html>

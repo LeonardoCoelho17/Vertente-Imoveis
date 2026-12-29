@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vertente Imóveis | Imóveis de médio e alto padrão em Teresópolis</title>
+  <meta name="description" content="Curadoria de imóveis de médio e alto padrão em Teresópolis e na região serrana, com atendimento pensado para quem decide a distância.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+
+  <!-- Cabeçalho -->
+  <header class="topo">
+    <div class="container topo__inner">
+      <a href="/" class="topo__logo" aria-label="Vertente Imóveis — início">
+        <img src="/img/logo-vertente.png" alt="Vertente">
+      </a>
+      <button class="menu-toggle" type="button" aria-label="Abrir menu" aria-expanded="false" aria-controls="menu-principal">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+      <nav class="menu" id="menu-principal" aria-label="Principal">
+        <a href="/comprar.html">Comprar</a>
+        <a href="/alugar.html">Alugar</a>
+        <a href="#">Lançamentos</a>
+        <a href="/anuncie.html">Anuncie seu imóvel</a>
+        <a href="#">Sobre</a>
+        <a href="/contato.html" class="btn btn--vinho">Fale conosco</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+
+    <!-- Abertura -->
+    <section class="hero" aria-label="Apresentação" aria-roledescription="carrossel">
+      <div class="hero__slides">
+        <figure class="hero__slide ativo" data-legenda="Casa com piscina e vista para as montanhas">
+          <img src="/img/hero-casa-serra.jpg" alt="Jardim com piscina e montanhas da serra ao fundo" fetchpriority="high">
+        </figure>
+        <figure class="hero__slide" data-legenda="Jardim amplo com área de lazer">
+          <img src="/img/hero-casa-jardim.jpg" alt="Jardim gramado com fonte, piscina e churrasqueira" loading="lazy">
+        </figure>
+        <figure class="hero__slide" data-legenda="Suíte com varanda para o verde">
+          <img src="/img/hero-casa-suite.jpg" alt="Suíte com teto de madeira e porta em arco aberta para a varanda" loading="lazy">
+        </figure>
+      </div>
+      <div class="container hero__conteudo">
+        <div class="hero__texto">
+          <p class="sobretitulo">Teresópolis e região serrana</p>
+          <h1>Ver mais possibilidades. Decidir com clareza.</h1>
+          <p class="hero__descricao">Curadoria de imóveis de médio e alto padrão na serra, com atendimento pensado para quem decide a distância.</p>
+        </div>
+        <div class="hero__rodape">
+          <a href="/comprar.html" class="hero__legenda"><span class="hero__legenda-rotulo">Imóvel em destaque</span> <span id="hero-legenda">Casa com piscina e vista para as montanhas</span> →</a>
+          <div class="hero__controles">
+            <button type="button" class="hero__seta" data-dir="-1" aria-label="Foto anterior"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+            <div class="hero__pontos" role="tablist" aria-label="Escolher foto"></div>
+            <button type="button" class="hero__seta" data-dir="1" aria-label="Próxima foto"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+          </div>
+        </div>
+        <form class="busca" action="/comprar.html" method="get" aria-label="Buscar imóveis">
+          <label>Negócio
+            <select name="negocio">
+              <option value="comprar">Comprar</option>
+              <option value="alugar">Alugar</option>
+            </select>
+          </label>
+          <label>Tipo
+            <select name="tipo">
+              <option value="">Todos</option>
+              <option>Casa</option>
+              <option>Casa em condomínio</option>
+              <option>Apartamento</option>
+              <option>Cobertura</option><option>Terreno</option><option>Terreno em condomínio</option><option>Sítio / Chácara</option><option>Sala comercial</option><option>Loja</option><option>Galpão</option>
+            </select>
+          </label>
+          <label>Bairro
+            <input type="text" name="bairro" placeholder="Ex.: Comary, Alto, Golfe" list="bairros">
+            <datalist id="bairros"><option value="Agriões"><option value="Alto"><option value="Carlos Guinle"><option value="Comary"><option value="Golfe"><option value="Iucas"><option value="Parque do Imbuí"><option value="Quebra Frascos"><option value="Várzea"></datalist>
+          </label>
+          <label>Valor até
+            <select name="max">
+              <option value="">Qualquer valor</option>
+              <option value="800000">R$ 800 mil</option>
+              <option value="1200000">R$ 1,2 milhão</option>
+              <option value="2000000">R$ 2 milhões</option>
+              <option value="4000000">R$ 4 milhões</option>
+            </select>
+          </label>
+          <button type="submit" class="btn btn--vinho">Buscar imóveis</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- Vitrine de imóveis -->
+    <section class="vitrine">
+      <div class="container">
+        <div class="vitrine__cabecalho">
+          <div class="vitrine__titulo">
+            <p class="sobretitulo">Seleção Vertente</p>
+            <h2 class="titulo-secao">Imóveis para você conhecer</h2>
+          </div>
+          <div class="abas" role="tablist" aria-label="Tipo de negócio">
+            <button class="aba" type="button" role="tab" id="aba-venda" aria-controls="painel-venda" aria-selected="true">Venda</button>
+            <button class="aba" type="button" role="tab" id="aba-locacao" aria-controls="painel-locacao" aria-selected="false" tabindex="-1">Locação</button>
+            <button class="aba" type="button" role="tab" id="aba-destaques" aria-controls="painel-destaques" aria-selected="false" tabindex="-1">Destaques</button>
+          </div>
+        </div>
+
+        <div class="vitrine__trilho" id="painel-venda" role="tabpanel" aria-labelledby="aba-venda" tabindex="0"></div>
+        <div class="vitrine__trilho" id="painel-locacao" role="tabpanel" aria-labelledby="aba-locacao" tabindex="0" hidden></div>
+        <div class="vitrine__trilho" id="painel-destaques" role="tabpanel" aria-labelledby="aba-destaques" tabindex="0" hidden></div>
+        <div class="vitrine__navegacao">
+          <button type="button" class="vitrine__seta" data-rolar="-1" aria-label="Imóveis anteriores"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+          <button type="button" class="vitrine__seta" data-rolar="1" aria-label="Próximos imóveis"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        </div>
+        <div class="vitrine__rodape">
+          <a href="/comprar.html" class="btn btn--contorno">Ver todos os imóveis</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Banner -->
+    <section class="banner-secao">
+      <div class="container">
+        <div class="banner">
+          <div class="banner__conteudo">
+            <p class="sobretitulo">Mora no Rio ou em outra cidade?</p>
+            <h2>Encontre seu imóvel na serra sem gastar seus fins de semana na estrada.</h2>
+            <p class="banner__texto">Fazemos a primeira visita por vídeo e você sobe a serra só para conhecer o que vale a viagem.</p>
+            <a href="/contato.html?assunto=video" class="btn btn--branco">Agendar visita por vídeo</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Como trabalhamos -->
+    <section class="container metodo" id="como-trabalhamos">
+      <div class="metodo__intro">
+        <p class="sobretitulo">Como trabalhamos</p>
+        <h2 class="titulo-secao">Para quem decide de longe, com a segurança de quem está aqui.</h2>
+        <p class="metodo__texto">Grande parte de quem compra na serra mora no Rio ou em outra cidade. Nosso processo foi desenhado para que você veja tudo, compare com critério e só suba a serra para as visitas que valem a viagem.</p>
+      </div>
+      <ol class="metodo__lista">
+        <li class="metodo__item">
+          <span class="metodo__numero">01</span>
+          <h3>Curadoria</h3>
+          <p>Estudamos o mercado e apresentamos as opções que realmente fazem sentido para você.</p>
+        </li>
+        <li class="metodo__item">
+          <span class="metodo__numero">02</span>
+          <h3>Avaliação por dados</h3>
+          <p>Preço justo baseado em comparativos reais de mercado, não em achismo.</p>
+        </li>
+        <li class="metodo__item">
+          <span class="metodo__numero">03</span>
+          <h3>Atendimento a distância</h3>
+          <p>Fotos e vídeos profissionais, visitas por vídeo e agenda organizada para quem vem de fora.</p>
+        </li>
+        <li class="metodo__item">
+          <span class="metodo__numero">04</span>
+          <h3>Segurança jurídica</h3>
+          <p>Documentação analisada e acompanhada do primeiro contato até a escritura.</p>
+        </li>
+      </ol>
+    </section>
+
+    <!-- Chamada para proprietários -->
+    <section class="anuncie-secao" id="anuncie">
+      <div class="container">
+        <div class="anuncie">
+          <div class="anuncie__texto">
+            <h2>Quer vender ou alugar seu imóvel?</h2>
+            <p>Avaliamos com dados, produzimos o material e apresentamos seu imóvel a compradores qualificados, inclusive de fora da cidade.</p>
+          </div>
+          <a href="/anuncie.html" class="btn btn--branco">Anunciar meu imóvel</a>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Rodapé -->
+  <footer class="rodape">
+    <div class="container rodape__inner">
+      <div class="rodape__colunas">
+        <div class="rodape__marca">
+          <img src="/img/logo-vertente-branco.png" alt="Vertente">
+          <p>Negócios Imobiliários</p>
+        </div>
+        <div>
+          <h3>Imóveis</h3>
+          <a href="/comprar.html">Comprar</a>
+          <a href="/alugar.html">Alugar</a>
+          <a href="#">Lançamentos</a>
+          <a href="/anuncie.html">Anuncie seu imóvel</a>
+        </div>
+        <div>
+          <h3>Vertente</h3>
+          <a href="#">Sobre nós</a>
+          <a href="/#como-trabalhamos">Como trabalhamos</a>
+          <a href="/privacidade.html">Política de privacidade</a>
+        </div>
+        <div>
+          <h3>Atendimento</h3>
+          <p>[WhatsApp]</p>
+          <p>[E-mail]</p>
+          <p>[Endereço], Teresópolis – RJ</p>
+        </div>
+      </div>
+      <div class="rodape__base">
+        <span>© 2026 Vertente Negócios Imobiliários</span>
+        <span>CRECI [número] J</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- WhatsApp: troque 55DDNUMERO pelo número com DDD -->
+  <a href="https://wa.me/55DDNUMERO" class="whatsapp" aria-label="Falar pelo WhatsApp" target="_blank" rel="noopener">
+    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-12.5 7.4L3 20.5l1.6-5.3A8.5 8.5 0 1 1 21 11.5z"/></svg>
+  </a>
+
+  <script src="/js/imoveis-dados.js"></script>
+  <script src="/js/dados.js"></script>
+  <script src="/js/config.js"></script>
+  <script src="/js/enviar.js"></script>
+  <script src="/js/main.js"></script>
+  <script src="/js/vitrine.js"></script>
+</body>
+</html>

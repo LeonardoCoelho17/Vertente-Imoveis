@@ -1,0 +1,49 @@
+// Modo de teste: guarda tudo só neste navegador (IndexedDB). Usado enquanto o banco real não existe.
+export async function criarBanco() {
+  const db = await new Promise((ok, erro) => {
+    const r = indexedDB.open('vertente-teste', 1);
+    r.onupgradeneeded = () => ['imoveis', 'config', 'leads', 'fotos'].forEach((n) => r.result.createObjectStore(n));
+    r.onsuccess = () => ok(r.result); r.onerror = () => erro(r.error);
+  });
+  const pedir = (loja, modo, acao) => new Promise((ok, erro) => {
+    const t = db.transaction(loja, modo); const r = acao(t.objectStore(loja));
+    t.oncomplete = () => ok(r.result); t.onerror = () => erro(t.error);
+  });
+  const ler = (l, k) => pedir(l, 'readonly', (s) => s.get(k));
+  const todos = (l) => pedir(l, 'readonly', (s) => s.getAll());
+  const chaves = (l) => pedir(l, 'readonly', (s) => s.getAllKeys());
+  const gravar = (l, k, v) => pedir(l, 'readwrite', (s) => s.put(v, k));
+  const apagar = (l, k) => pedir(l, 'readwrite', (s) => s.delete(k));
+
+  const urls = new Map();
+  const ks = await chaves('fotos'); const bs = await todos('fotos');
+  ks.forEach((k, i) => urls.set(k, URL.createObjectURL(bs[i])));
+
+  return {
+    modo: 'teste',
+    async sessao() { return { email: 'teste', daEquipe: true }; },
+    async entrar() {}, async sair() {},
+    async carregar() {
+      const nomes = await chaves('config'); const valores = await todos('config');
+      return { imoveis: await todos('imoveis'), config: Object.fromEntries(nomes.map((n, i) => [n, valores[i]])) };
+    },
+    async salvarImovel(imovel, base, forcar = false) {
+      const atual = await ler('imoveis', imovel.codigo);
+      if (!forcar && (atual?.atualizadoEm || null) !== (base || null)) throw Object.assign(new Error('Outra pessoa salvou antes.'), { code: 'conflito' });
+      const em = new Date().toISOString();
+      await gravar('imoveis', imovel.codigo, { ...imovel, criadoEm: atual?.criadoEm || em, atualizadoEm: em });
+      return em;
+    },
+    excluirImovel: (c) => apagar('imoveis', c),
+    salvarConfig: (c, v) => gravar('config', c, v),
+    async leads() { return (await todos('leads')).sort((a, z) => z.criado_em.localeCompare(a.criado_em)); },
+    async atualizarLead(id, campos) { await gravar('leads', id, { ...(await ler('leads', id)), ...campos }); },
+    excluirLead: (id) => apagar('leads', id),
+    fotos: {
+      async upload(blob, pasta) { const id = `${pasta}/${crypto.randomUUID()}`; await gravar('fotos', id, blob); urls.set(id, URL.createObjectURL(blob)); return id; },
+      async delete(id) { await apagar('fotos', id); URL.revokeObjectURL(urls.get(id)); urls.delete(id); },
+      async baixar(id) { const b = await ler('fotos', id); if (!b) throw new Error('Foto não encontrada.'); return b; },
+      url: (id) => urls.get(id) || ''
+    }
+  };
+}

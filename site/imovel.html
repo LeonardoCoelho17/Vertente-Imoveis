@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Imóvel | Vertente Imóveis</title>
+  <meta name="description" content="Detalhes do imóvel: fotos, características, valores e agendamento de visita com a Vertente Imóveis em Teresópolis.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="pagina-imovel">
+
+  <header class="topo">
+    <div class="container topo__inner">
+      <a href="/" class="topo__logo" aria-label="Vertente Imóveis — início">
+        <img src="/img/logo-vertente.png" alt="Vertente">
+      </a>
+      <button class="menu-toggle" type="button" aria-label="Abrir menu" aria-expanded="false" aria-controls="menu-principal">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+      <nav class="menu" id="menu-principal" aria-label="Principal">
+        <a href="/comprar.html">Comprar</a>
+        <a href="/alugar.html">Alugar</a>
+        <a href="#">Lançamentos</a>
+        <a href="/anuncie.html">Anuncie seu imóvel</a>
+        <a href="#">Sobre</a>
+        <a href="/contato.html" class="btn btn--vinho">Fale conosco</a>
+      </nav>
+    </div>
+  </header>
+
+  
+
+  <main id="imovel">
+
+    <section class="container imovel-topo">
+      <nav class="trilha" aria-label="Você está em" id="trilha"><a href="/">Início</a></nav>
+      <div class="imovel-midia">
+        <div class="imovel-midia__painel" id="painel-fotos" role="tabpanel" aria-labelledby="aba-fotos">
+          <div class="imovel-galeria" id="galeria"></div>
+        </div>
+        <div class="imovel-midia__painel" id="painel-mapa" role="tabpanel" aria-labelledby="aba-mapa" hidden></div>
+        <div class="imovel-midia__painel" id="painel-video" role="tabpanel" aria-labelledby="aba-video" hidden></div>
+      </div>
+      <div class="imovel-abas" role="tablist" aria-label="Mídia do imóvel">
+        <button type="button" class="imovel-aba" role="tab" id="aba-fotos" aria-controls="painel-fotos" aria-selected="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-9 8"/></svg>Fotos</button>
+        <button type="button" class="imovel-aba" role="tab" id="aba-mapa" aria-controls="painel-mapa" aria-selected="false" tabindex="-1"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>Mapa</button>
+        <button type="button" class="imovel-aba" role="tab" id="aba-video" aria-controls="painel-video" aria-selected="false" tabindex="-1"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="15" height="14" rx="2"/><path d="M17 10l5-3v10l-5-3"/></svg>Vídeo</button>
+      </div>
+    </section>
+
+    <section class="container imovel-corpo">
+      <div class="imovel-principal">
+        <header class="imovel-cabecalho">
+          <div class="imovel-cabecalho__selos" id="selos"></div>
+          <h1 id="titulo">Carregando imóvel…</h1>
+          <p class="imovel-local" id="local"></p>
+        </header>
+
+        <ul class="imovel-numeros" id="numeros" aria-label="Principais números"></ul>
+
+        <section class="imovel-bloco" id="bloco-descricao">
+          <h2>Sobre o imóvel</h2>
+          <div class="imovel-descricao" id="descricao"></div>
+        </section>
+
+        <section class="imovel-bloco" id="bloco-caracteristicas">
+          <h2>Características</h2>
+          <div id="caracteristicas"></div>
+        </section>
+
+        <section class="imovel-bloco" id="bloco-ficha">
+          <h2>Ficha do imóvel</h2>
+          <dl class="imovel-ficha" id="ficha"></dl>
+        </section>
+
+        <section class="imovel-bloco imovel-distancia">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="15" height="14" rx="2"/><path d="M17 10l5-3v10l-5-3"/></svg>
+          <div>
+            <h2>Mora longe? A primeira visita pode ser por vídeo.</h2>
+            <p>Um consultor da Vertente percorre o imóvel ao vivo com você, responde às dúvidas na hora e mostra o entorno. Você só sobe a serra se fizer sentido.</p>
+            <button type="button" class="btn btn--vinho btn--icone" data-abrir="visita" data-modo="video"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="15" height="14" rx="2"/><path d="M17 10l5-3v10l-5-3"/></svg>Agendar visita por vídeo</button>
+          </div>
+        </section>
+      </div>
+
+      <aside class="imovel-lateral">
+        <div class="imovel-valor">
+          <p class="imovel-valor__rotulo" id="valor-rotulo">Valor de venda</p>
+          <p class="imovel-valor__preco" id="preco"></p>
+          <dl class="imovel-valor__extras" id="extras"></dl>
+          <button type="button" class="btn btn--vinho imovel-valor__acao" data-abrir="visita">Agendar visita</button>
+          <button type="button" class="btn btn--whatsapp imovel-valor__acao" data-abrir="whatsapp">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-12.5 7.4L3 20.5l1.6-5.3A8.5 8.5 0 1 1 21 11.5z"/></svg>
+            Conversar no WhatsApp
+          </button>
+          <div class="imovel-valor__rodape">
+            <button type="button" class="imovel-mini" id="btn-fav" aria-pressed="false">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>
+              <span>Salvar</span>
+            </button>
+            <button type="button" class="imovel-mini" id="btn-compartilhar">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>
+              <span>Compartilhar</span>
+            </button>
+          </div>
+          <p class="imovel-valor__aviso" id="aviso-compartilhar" aria-live="polite"></p>
+        </div>
+        <div class="ajuda">
+          <h2>Tem um imóvel na serra?</h2>
+          <p>Avaliamos com dados e apresentamos a compradores de dentro e de fora da cidade.</p>
+          <a href="/anuncie.html" class="btn btn--vinho">Anunciar meu imóvel</a>
+        </div>
+      </aside>
+    </section>
+
+    <section class="imovel-similares">
+      <div class="container">
+        <div class="vitrine__cabecalho">
+          <div class="vitrine__titulo">
+            <p class="sobretitulo">Seleção Vertente</p>
+            <h2 class="titulo-secao">Imóveis parecidos</h2>
+          </div>
+        </div>
+        <div class="vitrine__trilho" id="similares"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <div class="imovel-barra" id="barra">
+    <div><span class="imovel-barra__rotulo" id="barra-rotulo">Valor de venda</span><strong id="barra-preco"></strong></div>
+    <button type="button" class="btn btn--vinho" data-abrir="visita">Agendar visita</button>
+  </div>
+
+  <!-- Agendar visita -->
+  <dialog class="modal" id="modal-visita" aria-labelledby="titulo-visita">
+    <button type="button" class="modal__fechar" data-fechar aria-label="Fechar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <form class="modal__corpo" id="form-visita" novalidate>
+          <input class="armadilha" type="text" name="site" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <h2 id="titulo-visita">Agendar visita</h2>
+      <div class="modal__imovel"><img src="" alt="" data-resumo-foto><div><p data-resumo-titulo></p><span data-resumo-codigo></span></div></div>
+      <div class="form-grade">
+        <fieldset class="campo campo--largo">
+          <legend>Como prefere visitar?</legend>
+          <div class="chips">
+            <label class="chip"><input type="radio" name="modo" value="presencial" checked><span>Presencial</span></label>
+            <label class="chip"><input type="radio" name="modo" value="video"><span>Por vídeo, ao vivo</span></label>
+          </div>
+        </fieldset>
+        <div class="campo campo--largo"><label>Nome<input type="text" name="nome" autocomplete="name" required><span class="campo__erro">Informe seu nome.</span></label></div>
+        <div class="campo"><label>WhatsApp ou telefone<input type="tel" name="telefone" autocomplete="tel" inputmode="tel" placeholder="(21) 99999-9999" required pattern="\(\d{2}\) \d{4,5}-\d{4}"><span class="campo__erro">Informe um telefone com DDD.</span></label></div>
+        <div class="campo"><label><span>E-mail <span class="opcional">(opcional)</span></span><input type="email" name="email" autocomplete="email"><span class="campo__erro">Confira o e-mail.</span></label></div>
+        <div class="campo"><label>Data preferida<input type="date" name="data" required><span class="campo__erro">Escolha uma data a partir de hoje.</span></label></div>
+        <div class="campo"><label>Período<select name="periodo"><option>Manhã</option><option>Tarde</option><option>Tanto faz</option></select></label></div>
+        <div class="campo campo--check"><label class="check"><input type="checkbox" name="lgpd" required><span>Autorizo a Vertente a usar estes dados para entrar em contato comigo, conforme a <a href="/privacidade.html">Política de privacidade</a>.</span></label><span class="campo__erro">Precisamos da sua autorização.</span></div>
+      </div>
+      <button type="submit" class="btn btn--vinho modal__enviar">Solicitar visita</button>
+      <p class="modal__nota">Um consultor confirma o horário com você. O endereço completo é enviado na confirmação.</p>
+    </form>
+    <div class="modal__corpo modal__sucesso" id="sucesso-visita" hidden tabindex="-1">
+      <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6"/></svg>
+      <h2 id="sucesso-visita-titulo">Pedido de visita recebido</h2>
+      <p id="sucesso-visita-texto"></p>
+      <a class="btn btn--whatsapp" id="sucesso-visita-whatsapp" target="_blank" rel="noopener" hidden>Enviar pelo WhatsApp</a>
+      <button type="button" class="btn btn--contorno" data-fechar>Voltar ao imóvel</button>
+    </div>
+  </dialog>
+
+  <!-- WhatsApp -->
+  <dialog class="modal" id="modal-whatsapp" aria-labelledby="titulo-whatsapp">
+    <button type="button" class="modal__fechar" data-fechar aria-label="Fechar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <form class="modal__corpo" id="form-whatsapp" novalidate>
+          <input class="armadilha" type="text" name="site" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <h2 id="titulo-whatsapp">Conversar no WhatsApp</h2>
+      <div class="modal__imovel"><img src="" alt="" data-resumo-foto><div><p data-resumo-titulo></p><span data-resumo-codigo></span></div></div>
+      <div class="form-grade">
+        <div class="campo campo--largo"><label>Seu nome<input type="text" name="nome" autocomplete="name" required><span class="campo__erro">Informe seu nome.</span></label></div>
+        <div class="campo campo--largo"><label>Mensagem<textarea name="mensagem" rows="4"></textarea></label></div>
+      </div>
+      <button type="submit" class="btn btn--whatsapp modal__enviar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-12.5 7.4L3 20.5l1.6-5.3A8.5 8.5 0 1 1 21 11.5z"/></svg>Abrir conversa</button>
+      <p class="modal__nota">O WhatsApp abre em outra aba ou no aplicativo. Esta página continua aberta.</p>
+    </form>
+  </dialog>
+
+  <!-- Galeria em tela cheia -->
+  <div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="Fotos do imóvel">
+    <button type="button" class="lightbox__fechar" id="lb-fechar" aria-label="Fechar galeria"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <button type="button" class="lightbox__seta lightbox__seta--ant" id="lb-ant" aria-label="Foto anterior"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+    <figure class="lightbox__figura">
+      <img id="lb-img" src="" alt="">
+      <figcaption id="lb-legenda"></figcaption>
+    </figure>
+    <button type="button" class="lightbox__seta lightbox__seta--prox" id="lb-prox" aria-label="Próxima foto"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+  </div>
+
+  <!-- Rodapé -->
+  <footer class="rodape">
+    <div class="container rodape__inner">
+      <div class="rodape__colunas">
+        <div class="rodape__marca">
+          <img src="/img/logo-vertente-branco.png" alt="Vertente">
+          <p>Negócios Imobiliários</p>
+        </div>
+        <div>
+          <h3>Imóveis</h3>
+          <a href="/comprar.html">Comprar</a>
+          <a href="/alugar.html">Alugar</a>
+          <a href="#">Lançamentos</a>
+          <a href="/anuncie.html">Anuncie seu imóvel</a>
+        </div>
+        <div>
+          <h3>Vertente</h3>
+          <a href="#">Sobre nós</a>
+          <a href="/#como-trabalhamos">Como trabalhamos</a>
+          <a href="/privacidade.html">Política de privacidade</a>
+        </div>
+        <div>
+          <h3>Atendimento</h3>
+          <p>[WhatsApp]</p>
+          <p>[E-mail]</p>
+          <p>[Endereço], Teresópolis – RJ</p>
+        </div>
+      </div>
+      <div class="rodape__base">
+        <span>© 2026 Vertente Negócios Imobiliários</span>
+        <span>CRECI [número] J</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- WhatsApp: troque 55DDNUMERO pelo número com DDD -->
+  <a href="https://wa.me/55DDNUMERO" class="whatsapp" aria-label="Falar pelo WhatsApp" target="_blank" rel="noopener">
+    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-12.5 7.4L3 20.5l1.6-5.3A8.5 8.5 0 1 1 21 11.5z"/></svg>
+  </a>
+
+  <script src="/js/imoveis-dados.js"></script>
+  <script src="/js/dados.js"></script>
+  <script src="/js/config.js"></script>
+  <script src="/js/enviar.js"></script>
+  <script src="/js/main.js"></script>
+  <script src="/js/imovel.js"></script>
+</body>
+</html>

@@ -1,0 +1,118 @@
+// Teste de ponta a ponta: banco PostgreSQL + PostgREST reais; login e arquivos imitados.
+// Uso: node testes/completo.mjs  (precisa de psql, PostgREST em POSTGREST_BIN, Playwright e DB_ADMIN)
+import http from 'node:http'; import crypto from 'node:crypto'; import path from 'node:path'; import assert from 'node:assert/strict';
+import { spawn, execFileSync } from 'node:child_process'; import { readFileSync, existsSync, writeFileSync } from 'node:fs'; import { createRequire } from 'node:module';
+const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT || 'playwright');
+const raiz = path.resolve(import.meta.dirname, '..'); const DB = process.env.DB_ADMIN; const SHOTS = process.env.SHOTS;
+const sql = (q) => execFileSync('psql', [DB, '-v', 'ON_ERROR_STOP=1', '-qAt', '-c', q], { encoding: 'utf8' }).trim();
+for (const f of ['testes/preparo.sql', 'supabase/01-estrutura.sql']) execFileSync('psql', [DB, '-v', 'ON_ERROR_STOP=1', '-q', '-f', path.join(raiz, f)]);
+const segredo = 'segredo-de-teste-com-mais-de-32-caracteres!!';
+const b64 = (o) => Buffer.from(typeof o === 'string' ? o : JSON.stringify(o)).toString('base64url');
+const jwt = (c) => { const t = b64({ alg: 'HS256', typ: 'JWT' }) + '.' + b64({ exp: Math.floor(Date.now() / 1000) + 3600, ...c }); return t + '.' + crypto.createHmac('sha256', segredo).update(t).digest('base64url'); };
+const membro = sql("insert into auth.users(email) values('equipe@teste') returning id"); const intruso = sql("insert into auth.users(email) values('intruso@teste') returning id");
+sql(`insert into equipe(user_id,nome) values('${membro}','Equipe')`);
+const filhos = [spawn(process.env.POSTGREST_BIN, [], { env: { ...process.env, PGRST_DB_URI: DB.replace(/\/\/[^@]*@/, '//authenticator:x@'), PGRST_DB_SCHEMAS: 'public', PGRST_DB_ANON_ROLE: 'anon', PGRST_JWT_SECRET: segredo, PGRST_SERVER_PORT: '3999' }, stdio: 'ignore' })];
+
+const arquivos = new Map(); let hooks = 0;
+const corpo = async (q) => { const p = []; for await (const c of q) p.push(c); return Buffer.concat(p); };
+const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*, authorization, apikey, content-type, x-client-info, prefer, accept-profile, content-profile, x-upsert, cache-control, x-supabase-api-version', 'Access-Control-Allow-Methods': '*, PATCH, DELETE, PUT' };
+const portal = http.createServer(async (q, r) => {
+  if (q.method === 'OPTIONS') { r.writeHead(204, cors); return r.end(); }
+  const b = await corpo(q); const u = new URL(q.url, 'http://x');
+  const json = (s, o) => { r.writeHead(s, { ...cors, 'Content-Type': 'application/json' }); r.end(JSON.stringify(o)); };
+  if (u.pathname === '/auth/v1/token') {
+    const { email, password } = JSON.parse(b); const id = { 'equipe@teste': membro, 'intruso@teste': intruso }[email];
+    if (!id || password !== 'senha') return json(400, { error: 'invalid_grant', error_description: 'Invalid' });
+    return json(200, { access_token: jwt({ role: 'authenticated', sub: id }), token_type: 'bearer', expires_in: 3600, refresh_token: 'r', user: { id, email, aud: 'authenticated' } });
+  }
+  if (u.pathname.startsWith('/auth/')) return json(200, {});
+  if (u.pathname.startsWith('/storage/v1/object')) {
+    const p = decodeURIComponent(u.pathname.replace('/storage/v1/object/', ''));
+    if (q.method === 'GET') {
+      const pub = p.startsWith('public/'); const k = p.replace(/^(public|authenticated)\//, '');
+      if (!arquivos.has(k) || (pub && k.startsWith('originais/'))) return json(400, { message: 'not found' });
+      r.writeHead(200, { ...cors, 'Content-Type': 'image/jpeg' }); return r.end(arquivos.get(k));
+    }
+    if (q.method === 'DELETE') { JSON.parse(b).prefixes.forEach((n) => arquivos.delete(`${p}/${n}`)); return json(200, []); }
+    const ini = b.indexOf(Buffer.from([0xff, 0xd8])); // recorta o JPEG do multipart
+    arquivos.set(p, ini >= 0 ? b.subarray(ini) : b); return json(200, { Key: p, Id: '1', path: p });
+  }
+  const h = { ...q.headers }; delete h.host; delete h['content-length']; if (h.authorization === 'Bearer chave-publica') delete h.authorization;
+  const x = await fetch('http://127.0.0.1:3999' + q.url.replace('/rest/v1', ''), { method: q.method, headers: h, body: b.length ? b : undefined });
+  const ct = x.headers.get('content-type'); r.writeHead(x.status, { ...cors, ...(ct ? { 'Content-Type': ct } : {}) }); r.end(Buffer.from(await x.arrayBuffer()));
+}).listen(3998);
+const API = 'http://localhost:3998';
+const gerar = (env = {}) => execFileSync('node', ['scripts/gerar.mjs'], { cwd: raiz, encoding: 'utf8', stdio: 'pipe', env: { ...process.env, SUPABASE_URL: API, SUPABASE_ANON_KEY: 'chave-publica', ...env } });
+const dist = (f) => readFileSync(path.join(raiz, 'dist', f), 'utf8');
+const rest = (p, token, o = {}) => fetch(`${API}/rest/v1/${p}`, { ...o, headers: { apikey: 'chave-publica', 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) } });
+const passou = (t) => console.log('ok  ' + t);
+let nav;
+try {
+  for (let k = 0; ; k++) { try { if ((await rest('config_publica?select=*')).ok) break; } catch { /* espera */ } if (k > 40) throw new Error('PostgREST não subiu'); await new Promise((r) => setTimeout(r, 250)); }
+  assert.match(await new Promise((ok) => { const c = spawn('node', ['scripts/gerar.mjs'], { cwd: raiz, env: { ...process.env, SUPABASE_URL: API, SUPABASE_ANON_KEY: 'chave-publica' } }); let t = ''; c.stdout.on('data', (d) => t += d); c.stderr.on('data', (d) => t += d); c.on('close', () => ok(t)); }), /0 imóveis no site/);
+  assert.ok(!dist('index.html').includes('noindex')); passou('site real sem imóveis é gerado, sem exemplos');
+  filhos.push(spawn('node', ['scripts/servir.mjs'], { cwd: raiz, env: { ...process.env, PORT: '3997' }, stdio: 'ignore' }));
+  await new Promise((r) => setTimeout(r, 500));
+  const SITE = 'http://localhost:3997';
+
+  nav = await chromium.launch(); const ctx = await nav.newContext({ viewport: { width: 1366, height: 900 } });
+  const erros = []; const nova = async () => { const p = await ctx.newPage(); p.setDefaultTimeout(15000); p.on('pageerror', (e) => erros.push(e.message)); p.on('dialog', (d) => d.accept()); return p; };
+  await ctx.route('https://api.cloudflare.com/**', (r) => { hooks++; r.fulfill({ status: 200 }); });
+  const foto = async (p, n) => SHOTS && p.screenshot({ path: `${SHOTS}/${n}.png` });
+  const p = await nova();
+  const entrar = async (e, s) => { await p.fill('[name=email]', e); await p.fill('[name=senha]', s); await p.click('#entrar button'); };
+  await p.goto(SITE + '/painel/'); await entrar('equipe@teste', 'errada'); await p.getByText('E-mail ou senha incorretos').waitFor();
+  await entrar('intruso@teste', 'senha'); await p.getByText('Acesso ainda não liberado').waitFor(); await p.click('.sair'); passou('login: senha errada e pessoa fora da equipe são barradas');
+  await p.waitForSelector('#entrar'); await foto(p, 'login'); await entrar('equipe@teste', 'senha'); await p.click('#trazer', { timeout: 15000 });
+  await p.waitForSelector('#f-titulo', { timeout: 60000 }); await p.waitForFunction(() => document.querySelectorAll('.foto img').length === 7 && [...document.querySelectorAll('.foto img')].every((i) => i.naturalWidth));
+  assert.equal(arquivos.size, 21); passou('imóvel 412651 trazido com 7 fotos em 3 versões'); await foto(p, 'form');
+
+  await p.selectOption('#f-status', 'ativo'); await p.selectOption('#f-negocio', 'ambos'); await p.fill('#f-precoLocacao', '9000');
+  await p.fill('#f-endereco-cep', '25960000'); await p.fill('#f-endereco-rua', 'Rua Secreta'); await p.fill('#f-endereco-numero', '4321');
+  await p.fill('#f-proprietario-nome', 'Dono Sigiloso'); await p.locator('[data-campo="publicar.portais"]').check({ force: true });
+  await p.click('.foto[data-k="6"] [data-acao=remover]'); await p.click('#salvar'); await p.getByText('Para aparecer no site, use Publicar').waitFor();
+  await p.waitForFunction(() => document.querySelectorAll('.foto').length === 6);
+  assert.equal(arquivos.size, 20); passou('edição salva; foto removida fica guardada até sair do ar');
+
+  await p.goto(SITE + '/painel/#/config'); await p.waitForSelector('#hook'); await p.fill('[data-c=telefone]', '(21) 98888-7777'); await p.fill('#hook', 'https://api.cloudflare.com/x'); await p.click('#salvar-config'); await p.getByText('Configurações salvas').waitFor(); await foto(p, 'config');
+  await p.goto(SITE + '/painel/#/publicar'); await p.getByText('entra no ar').waitFor(); await foto(p, 'publicar'); await p.click('#publicar'); await p.getByText('Nenhum imóvel mudou').waitFor(); assert.equal(hooks, 1); passou('publicar aciona a hospedagem');
+
+  const gerarA = () => new Promise((ok, er) => { const c = spawn('node', ['scripts/gerar.mjs'], { cwd: raiz, env: { ...process.env, SUPABASE_URL: API, SUPABASE_ANON_KEY: 'chave-publica' } }); let t = ''; c.stdout.on('data', (d) => t += d); c.stderr.on('data', (d) => t += d); c.on('close', (k) => k ? er(new Error(t)) : ok(t)); });
+  const saida = await gerarA(); assert.match(saida, /1 imóveis no site, 1 nos portais/);
+  const pag = dist('imovel/casa-carlos-guinle-412651/index.html'); const feed = dist('feeds/grupo-olx-vrsync.xml');
+  for (const t of [pag, feed, dist('js/imoveis-dados.js'), await (await rest('imoveis_publicos?select=*')).text()]) for (const s of ['Rua Secreta', '4321', 'Sigiloso', 'originais/', 'CONFIRMAR']) assert.ok(!t.includes(s), 'vazou ' + s);
+  assert.match(feed, /<PostalCode>25960000/); assert.match(feed, /Sale\/Rent/); writeFileSync('/tmp/feed.xml', feed); execFileSync('python3', ['-I', '-c', 'import xml.dom.minidom;xml.dom.minidom.parse("/tmp/feed.xml")']);
+  assert.match(pag, /<title>Casa com piscina/); assert.match(pag, /rel="canonical"/); assert.match(dist('sitemap.xml'), /412651/); assert.ok(!dist('contato.html').includes('55DDNUMERO') && !dist('js/imovel.js').includes('55DDNUMERO'));
+  passou('site, sitemap e arquivo dos portais sem rua, número, proprietário nem foto original');
+  sql(`update imoveis_privado set endereco = endereco || '{"exibir":"rua"}'`);
+  const rua = await (await rest('imoveis_publicos?select=dados')).text(); assert.ok(rua.includes('Rua Secreta') && !rua.includes('4321')); sql(`update imoveis_privado set endereco = endereco || '{"exibir":"bairro"}'`); passou('opção "rua, sem o número" respeitada');
+
+  const s = await nova();
+  for (const [u, preco] of [['/comprar', '2.350.000'], ['/alugar', '9.000']]) { await s.goto(SITE + u); assert.equal(await s.locator('.card').count(), 1); assert.ok((await s.locator('.card__preco').innerText()).includes(preco)); }
+  await s.click('.card__info'); await s.waitForFunction(() => document.querySelector('#preco')?.textContent.includes('9.000')); passou('imóvel de venda e locação aparece em Comprar e em Alugar');
+  await s.waitForFunction(() => document.querySelector('#galeria img')?.naturalWidth > 0); await foto(s, 'imovel');
+  await s.goto(SITE + '/imovel/casa-comary-412651/'); await s.waitForURL('**/imovel/casa-carlos-guinle-412651/'); passou('endereço antigo do imóvel leva ao novo');
+  await s.click('.imovel-valor [data-abrir=visita]');
+  const visita = async () => { await s.fill('#form-visita [name=nome]', 'Ana <b>Teste</b>'); await s.fill('#form-visita [name=telefone]', '21999990000'); await s.fill('#form-visita [name=data]', new Date(Date.now() + 2 * 864e5).toISOString().slice(0, 10)); await s.check('#form-visita [name=lgpd]'); await s.click('#form-visita [type=submit]'); };
+  await visita(); await s.getByText('Pedido de visita recebido').waitFor(); assert.equal(sql("select origem||imovel_codigo from leads"), 'visita412651');
+  await s.click('#sucesso-visita [data-fechar]'); await ctx.route('**/rpc/registrar_lead', (r) => r.abort()); await s.click('.imovel-valor [data-abrir=visita]'); await visita(); await s.getByText('Falta um passo').waitFor();
+  assert.match(await s.getAttribute('#sucesso-visita-whatsapp', 'href'), /wa\.me\/5521988887777/); await ctx.unroute('**/rpc/registrar_lead'); passou('visita gravada; sem conexão, oferece WhatsApp em vez de confirmar');
+  await s.goto(SITE + '/contato'); await s.fill('[name=nome]', 'Beto'); await s.fill('[name=telefone]', '21988880000'); await s.selectOption('[name=assunto]', 'comprar'); await s.fill('[name=mensagem]', 'Procuro casa'); await s.check('[name=lgpd]'); await s.click('.form-enviar'); await s.getByText('Mensagem recebida').waitFor();
+  await s.goto(SITE + '/anuncie'); await s.fill('[name=nome]', 'Caio'); await s.fill('[name=telefone]', '21977770000'); await s.selectOption('[name=tipo]', 'Casa'); await s.fill('[name=bairro]', 'Alto'); await s.check('[name=lgpd]'); await s.click('.form-enviar'); await s.getByText('Mensagem recebida').waitFor(); assert.equal(sql('select count(*) from leads'), '3'); passou('Fale conosco e Anuncie gravados');
+  await p.bringToFront(); await p.goto(SITE + '/painel/#/contatos'); await p.click('#atualizar'); await p.getByText('Ana <b>Teste</b>').first().waitFor(); assert.equal(await p.locator('.lead').count(), 3); await foto(p, 'contatos');
+  await p.locator('.lead').first().locator('[data-sit]').selectOption('concluido'); await p.waitForFunction(() => document.querySelectorAll('.lead').length === 2); assert.equal(sql("select count(*) from leads where situacao='concluido'"), '1'); passou('contatos aparecem no painel e mudam de situação');
+
+  const tk = jwt({ role: 'authenticated', sub: intruso }), eq = jwt({ role: 'authenticated', sub: membro });
+  for (const t of ['imoveis', 'imoveis_privado', 'leads', 'config', 'equipe']) { assert.ok((await rest(t, null)).status >= 401, t); assert.deepEqual(await (await rest(t, tk)).json(), [], t); }
+  for (const [t, c] of [['leads', { nome: 'x', telefone: '1', origem: 'visita' }], ['imoveis', { codigo: 'X1' }], ['equipe', { user_id: intruso }]]) for (const k of [null, tk]) assert.ok((await rest(t, k, { method: 'POST', body: JSON.stringify(c) })).status >= 400);
+  assert.ok((await rest('imoveis_publicos?codigo=eq.412651', null, { method: 'DELETE' })).status >= 400);
+  assert.ok((await rest('rpc/salvar_imovel', tk, { method: 'POST', body: JSON.stringify({ p_imovel: { codigo: '412651' }, p_forcar: true }) })).status >= 400);
+  const lead = (x) => rest('rpc/registrar_lead', null, { method: 'POST', body: JSON.stringify({ p: { origem: 'visita', nome: 'R', telefone: '21900000000', consentimento: true, ...x } }) });
+  assert.ok(!(await lead({ consentimento: false })).ok); assert.ok((await lead({ site: 'robo' })).ok); assert.equal(sql("select count(*) from leads where nome='R'"), '0');
+  for (let k = 0; k < 5; k++) assert.ok((await lead({})).ok); assert.ok(!(await lead({})).ok); passou('visitante e estranho não leem nem gravam; robô e excesso são barrados');
+  const conf = await rest('rpc/salvar_imovel', eq, { method: 'POST', body: JSON.stringify({ p_imovel: { codigo: '412651', status: 'ativo', negocio: 'venda' }, p_base: '2020-01-01' }) }); assert.match(await conf.text(), /conflito/); passou('duas pessoas editando: a segunda é avisada');
+  const objs = (c, u) => sql(`begin; set local role ${c}; set local request.jwt.claims='{"sub":"${u}"}'; insert into storage.objects(bucket_id,name) values('fotos','a'); rollback`);
+  objs('authenticated', membro); for (const [c, u] of [['authenticated', intruso], ['anon', intruso]]) assert.throws(() => execFileSync('psql', [DB, '-v', 'ON_ERROR_STOP=1', '-qc', `begin; set local role ${c}; set local request.jwt.claims='{"sub":"${u}"}'; insert into storage.objects(bucket_id,name) values('fotos','a')`], { stdio: 'pipe' })); passou('só a equipe envia fotos');
+  sql("update imoveis set status='vendido'"); assert.match(await gerarA(), /0 imóveis no site, 0/); assert.ok(!existsSync(path.join(raiz, 'dist/imovel'))); passou('vendido sai do site e dos portais');
+  assert.deepEqual(erros, []); passou('nenhum erro de página');
+} finally { await nav?.close(); filhos.forEach((f) => f.kill()); portal.close(); portal.closeAllConnections(); }

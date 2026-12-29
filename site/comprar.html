@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Imóveis à venda em Teresópolis | Vertente Imóveis</title>
+  <meta name="description" content="Casas, casas em condomínio, apartamentos e terrenos à venda em Teresópolis e na região serrana, com curadoria da Vertente Imóveis.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body data-negocio="venda">
+
+
+  <!-- Cabeçalho -->
+  <header class="topo">
+    <div class="container topo__inner">
+      <a href="/" class="topo__logo" aria-label="Vertente Imóveis — início">
+        <img src="/img/logo-vertente.png" alt="Vertente">
+      </a>
+      <button class="menu-toggle" type="button" aria-label="Abrir menu" aria-expanded="false" aria-controls="menu-principal">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+      <nav class="menu" id="menu-principal" aria-label="Principal">
+        <a href="/comprar.html" aria-current="page">Comprar</a>
+        <a href="/alugar.html">Alugar</a>
+        <a href="#">Lançamentos</a>
+        <a href="/anuncie.html">Anuncie seu imóvel</a>
+        <a href="#">Sobre</a>
+        <a href="/contato.html" class="btn btn--vinho">Fale conosco</a>
+      </nav>
+    </div>
+  </header>
+
+  
+  <main>
+
+    <section class="listagem-topo">
+      <div class="container">
+        <nav class="trilha" aria-label="Você está em"><a href="/">Início</a> <span aria-hidden="true">/</span> Comprar</nav>
+        <h1>Imóveis à venda em Teresópolis e região</h1>
+        <p>Casas, apartamentos e terrenos selecionados. Use os filtros para refinar, ou fale com a gente para uma curadoria feita para você.</p>
+      </div>
+    </section>
+
+    <section class="container listagem" id="resultado">
+
+      <aside class="filtros-coluna">
+        <button type="button" class="btn btn--contorno filtros-toggle" id="toggle-filtros" aria-expanded="false" aria-controls="filtros">Filtrar imóveis</button>
+        <form class="filtros" id="filtros" aria-label="Filtros">
+          <label>Tipo de imóvel
+            <select name="tipo"><option value="">Todos</option><option>Casa</option><option>Casa em condomínio</option><option>Apartamento</option><option>Cobertura</option><option>Terreno</option><option>Terreno em condomínio</option><option>Sítio / Chácara</option><option>Sala comercial</option><option>Loja</option><option>Galpão</option></select>
+          </label>
+          <label>Bairro
+            <select name="bairro" id="f-bairro"><option value="">Todos os bairros</option></select>
+          </label>
+          <fieldset>
+            <legend>Quartos</legend>
+            <div class="chips">
+              <label class="chip"><input type="radio" name="quartos" value="" checked><span>Todos</span></label>
+              <label class="chip"><input type="radio" name="quartos" value="1"><span>1+</span></label>
+              <label class="chip"><input type="radio" name="quartos" value="2"><span>2+</span></label>
+              <label class="chip"><input type="radio" name="quartos" value="3"><span>3+</span></label>
+              <label class="chip"><input type="radio" name="quartos" value="4"><span>4+</span></label>
+            </div>
+          </fieldset>
+          <div class="filtros__dupla">
+            <label>Valor mínimo
+              <select name="min"><option value="">Sem mínimo</option><option value="500000">R$ 500 mil</option><option value="800000">R$ 800 mil</option><option value="1200000">R$ 1,2 milhão</option><option value="2000000">R$ 2 milhões</option></select>
+            </label>
+            <label>Valor máximo
+              <select name="max"><option value="">Sem máximo</option><option value="800000">R$ 800 mil</option><option value="1200000">R$ 1,2 milhão</option><option value="2000000">R$ 2 milhões</option><option value="4000000">R$ 4 milhões</option></select>
+            </label>
+          </div>
+          <label>Código do imóvel
+            <input type="text" name="codigo" placeholder="Ex.: V101" autocomplete="off">
+          </label>
+          <button type="button" class="filtros__limpar" id="limpar">Limpar filtros</button>
+        </form>
+
+        <div class="ajuda">
+          <h2>Não encontrou o que procura?</h2>
+          <p>Conte o que você precisa e fazemos uma curadoria sob medida, inclusive de imóveis que ainda não estão anunciados.</p>
+          <a href="/contato.html?assunto=comprar" class="btn btn--vinho">Falar com um consultor</a>
+        </div>
+      </aside>
+
+      <div class="resultados">
+        <div class="resultados__barra">
+          <p class="resultados__contagem" id="contagem" aria-live="polite"></p>
+          <label class="ordenar">Ordenar por
+            <select id="ordenar">
+              <option value="recentes">Mais recentes</option>
+              <option value="menor">Menor valor</option>
+              <option value="maior">Maior valor</option>
+            </select>
+          </label>
+        </div>
+        <p class="aviso-exemplo">A casa com piscina e vista para as montanhas é um imóvel real da Vertente. Os demais são exemplos para visualizar o layout e serão substituídos pelos imóveis cadastrados no CRM.</p>
+        <div class="grade-imoveis grade-imoveis--lista" id="lista"></div>
+        <nav class="paginacao" id="paginacao" aria-label="Páginas"></nav>
+        <p class="outro-negocio"><a href="/alugar.html">Prefere alugar? Ver imóveis para alugar →</a></p>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- Rodapé -->
+  <footer class="rodape">
+    <div class="container rodape__inner">
+      <div class="rodape__colunas">
+        <div class="rodape__marca">
+          <img src="/img/logo-vertente-branco.png" alt="Vertente">
+          <p>Negócios Imobiliários</p>
+        </div>
+        <div>
+          <h3>Imóveis</h3>
+          <a href="/comprar.html">Comprar</a>
+          <a href="/alugar.html">Alugar</a>
+          <a href="#">Lançamentos</a>
+          <a href="/anuncie.html">Anuncie seu imóvel</a>
+        </div>
+        <div>
+          <h3>Vertente</h3>
+          <a href="#">Sobre nós</a>
+          <a href="/#como-trabalhamos">Como trabalhamos</a>
+          <a href="/privacidade.html">Política de privacidade</a>
+        </div>
+        <div>
+          <h3>Atendimento</h3>
+          <p>[WhatsApp]</p>
+          <p>[E-mail]</p>
+          <p>[Endereço], Teresópolis – RJ</p>
+        </div>
+      </div>
+      <div class="rodape__base">
+        <span>© 2026 Vertente Negócios Imobiliários</span>
+        <span>CRECI [número] J</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- WhatsApp: troque 55DDNUMERO pelo número com DDD -->
+  <a href="https://wa.me/55DDNUMERO" class="whatsapp" aria-label="Falar pelo WhatsApp" target="_blank" rel="noopener">
+    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-12.5 7.4L3 20.5l1.6-5.3A8.5 8.5 0 1 1 21 11.5z"/></svg>
+  </a>
+
+  <script src="/js/config.js"></script>
+  <script src="/js/enviar.js"></script>
+  <script src="/js/main.js"></script>
+  <script src="/js/imoveis-dados.js"></script>
+  <script src="/js/dados.js"></script>
+  <script src="/js/imoveis.js"></script>
+</body>
+</html>

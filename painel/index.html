@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Vertente — Gestão de imóveis</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/painel/app.css">
+</head>
+<body>
+<div class="faixa-teste" id="faixa-teste" hidden>Modo de teste: o que você cadastrar fica só neste navegador. Não use para dados de verdade.</div>
+<div class="app">
+  <aside class="lateral">
+    <div class="marca"><strong>Vertente</strong><span>Gestão de imóveis</span></div>
+    <nav class="nav" id="nav" aria-label="Menu"></nav>
+    <div class="lateral__rodape" id="papel"></div>
+  </aside>
+  <main class="principal" id="vista" tabindex="-1"></main>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<script src="/painel/vendor/supabase.js"></script>
+<script src="/js/config.js"></script>
+<script type="module" src="/painel/app.js"></script>
+</body>
+</html>
