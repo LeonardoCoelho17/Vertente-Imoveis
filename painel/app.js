@@ -1,6 +1,7 @@
 // Vertente — Gestão de imóveis
 // Cadastro, fotos com marca d'água, contatos do site e publicação.
 import { STATUS, NEGOCIO, TIPOS, COMERCIAIS, SEM_COMODOS, CARACTERISTICAS, slug, caminhoImovel } from './comum/referencia.js';
+import { criarInicio } from './inicio.js';
 import { IMOVEL_INICIAL, FOTOS_INICIAIS } from './imovel-inicial.js';
 
 // ---------------------------------------------------------------- utilidades
@@ -34,6 +35,7 @@ const ICONES = {
   banho: '<path d="M4 20V7a3 3 0 0 1 6 0M7 10a4 4 0 0 1 7-2.5zM12 13v.01M15 11v.01M14 16v.01M17 14v.01M16 19v.01M19 17v.01"/>', carro: '<path d="M4 16v-4l2-5h12l2 5v4zM4 12h16M6 16v2M18 16v2M7.5 14h.01M16.5 14h.01"/>',
   terreno: '<path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/>', predio: '<path d="M6 21V4h12v17M4 21h16M10 8h.01M14 8h.01M10 12h.01M14 12h.01M10 21v-4h4v4"/>', imposto: '<path d="M4 9l8-5 8 5zM5 20h14M7 9v8M12 9v8M17 9v8"/>',
   grade: '<rect x="4" y="4" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1"/>', lista: '<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>',
+  painel: '<path d="M4 13a8 8 0 1 1 16 0M4 13v5h16v-5M12 13l4-4"/>', papel: '<path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h4"/>', olho: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   pontos: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/>', pessoa: '<circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>', cadeado: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   pino: '<path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>', planta: '<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 12h7M10 4v5M10 15v5M14 12h7"/>',
@@ -54,7 +56,7 @@ const CONFIG_PADRAO = {
 };
 
 // ---------------------------------------------------------------- estado
-const S = { banco: null, imoveis: new Map(), leads: [], equipe: [], publicacao: {}, config: clone(CONFIG_PADRAO), carregado: false, form: null, uploadsSessao: new Set() };
+const S = { banco: null, imoveis: new Map(), leads: [], equipe: [], eventos: [], eu: null, abrirLead: null, publicacao: {}, config: clone(CONFIG_PADRAO), carregado: false, form: null, uploadsSessao: new Set() };
 
 // ---------------------------------------------------------------- pendências
 // Cada falta diz a etapa do cadastro (0 a 5) e o campo onde se resolve.
@@ -197,6 +199,7 @@ const erroAsset = (e) => e?.message || 'Falha ao enviar a foto.';
 
 // ---------------------------------------------------------------- navegação
 const ROTAS = [
+  ['#/inicio', 'Dashboard', 'painel'],
   ['#/imoveis', 'Imóveis', 'casa'],
   ['#/novo', 'Novo imóvel', 'mais'],
   ['#/contatos', 'Atendimentos', 'contato'],
@@ -212,7 +215,7 @@ function montarNav() {
 function marcarNav(h) { $$('#nav a').forEach((a) => { if (a.getAttribute('href') === h) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }); }
 
 async function rota() {
-  const h = location.hash || '#/imoveis';
+  const h = location.hash || '#/inicio';
   if (S.form?.sujo && h !== S.form.hash) {
     if (!confirm('Há alterações não salvas neste imóvel. Sair sem salvar?')) { history.replaceState(null, '', S.form.hash); return; }
     await descartarUploads();
@@ -225,6 +228,7 @@ async function rota() {
   if (h === '#/novo') { marcarNav('#/novo'); return telaForm(null); }
   if (h.startsWith('#/imovel/')) { marcarNav('#/imoveis'); return telaForm(decodeURIComponent(h.slice(9))); }
   if (h === '#/contatos') { marcarNav('#/contatos'); return telaContatos(); }
+  if (h === '#/inicio') { marcarNav('#/inicio'); return telaInicio(); }
   if (h === '#/publicar') { marcarNav('#/publicar'); return telaPublicar(); }
   if (h === '#/config') { marcarNav('#/config'); return telaConfig(); }
   marcarNav('#/imoveis'); telaLista();
@@ -837,7 +841,8 @@ async function descartarUploads() {
 
 // ---------------------------------------------------------------- publicação
 const dominio = () => String(S.config.dominio || '').replace(/\/+$/, '');
-const urlNoSite = (i) => dominio() + caminhoImovel(i);
+// O painel mora no mesmo endereço do site: o link vale hoje e continua valendo quando o domínio próprio for ligado.
+const urlNoSite = (i) => location.origin + caminhoImovel(i);
 const publicaveis = (canal) => [...S.imoveis.values()].filter((i) => i.status === 'ativo' && i.publicar?.[canal]);
 // Fotografia do que deveria estar no ar: se mudar em relação à última publicação, há algo a publicar.
 const retrato = () => Object.fromEntries([...new Set([...publicaveis('site'), ...publicaveis('portais')])].map((i) => [i.codigo, i.atualizadoEm]));
@@ -1144,6 +1149,7 @@ function telaContatos() {
     };
     await recarregarEventos(); if (!acao) desenhar();
   };
+  if (S.abrirLead != null) { const x = S.leads.find((y) => String(y.id) === String(S.abrirLead)); S.abrirLead = null; if (x) abrir(x); }
   $('#novo-lead').addEventListener('click', () => {
     mostrar(`<form class="janela__corpo"><header><h2>Novo atendimento</h2><button type="button" class="btn btn--texto btn--pequeno" data-fechar>Fechar</button></header>
       <label class="campo"><span>Nome</span><input name="nome" required maxlength="120" autocomplete="off"></label>
@@ -1307,7 +1313,7 @@ async function sair() {
 
 async function abrir() {
   const v = $('#vista');
-  const sessao = await S.banco.sessao();
+  const sessao = await S.banco.sessao(); S.eu = sessao?.id || null;
   if (!sessao) return telaEntrar();
   document.body.classList.remove('sem-login');
   v.innerHTML = `<div class="carregando"><div class="giro"></div><p>Carregando o cadastro…</p></div>`;
@@ -1321,6 +1327,8 @@ async function abrir() {
   S.carregado = true;
   rota();
 }
+
+const telaInicio = criarInicio({ S, $, $$, esc, ico, moeda, num, reais, toast, blobUrl, carregarLogo, emBranco, abrirImagem, paraBlob, urlNoSite, fone, zapDe, ETAPAS, LIMITE_PARADO, NEGOCIO, SEM_COMODOS, diasParado, hojeLocal, diaBr });
 
 async function iniciar() {
   const cfg = window.VERTENTE_CONFIG || {};
@@ -1340,7 +1348,7 @@ async function iniciar() {
 }
 // Aba aberta há muito tempo continua com o painel antigo: avisa quando sai versão nova.
 async function vigiarVersao() {
-  const ler = async () => { try { const r = await fetch('/painel/app.js', { method: 'HEAD', cache: 'no-store' }); return r.ok ? r.headers.get('etag')?.replace(/^W\//, '') : null; } catch (e) { return null; } };
+  const ler = async () => { try { const e = await Promise.all(['app.js', 'inicio.js'].map(async (n) => { const r = await fetch('/painel/' + n, { method: 'HEAD', cache: 'no-store' }); return r.ok && r.headers.get('etag')?.replace(/^W\//, ''); })); return e.every(Boolean) ? e.join() : null; } catch (e) { return null; } };
   const inicial = await ler(); if (!inicial) return;
   const conferir = async () => {
     if (document.hidden || $('.versao')) return;

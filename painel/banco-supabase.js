@@ -57,6 +57,11 @@ export async function criarBanco({ url, chave }) {
     async criarLead(lead) { return ok(await sb.from('leads').insert(lead).select().single()); },
     async equipe() { return ok(await sb.from('equipe').select('user_id,nome').order('nome')); },
     async eventos(lead) { return ok(await sb.from('lead_eventos').select('*').eq('lead_id', lead).order('criado_em', { ascending: false }).order('id', { ascending: false }).limit(300)); },
+    // Para o dashboard: visitas, propostas e fechamentos de todos os atendimentos, do mais novo ao mais antigo.
+    async eventosPainel() {
+      const ler = async (filtro) => { const tudo = []; for (let n = 0; n < 5; n++) { const l = ok(await filtro(sb.from('lead_eventos').select('id,lead_id,criado_em,tipo,texto,quando,valor,situacao,imovel_codigo')).order('id', { ascending: false }).range(n * 1000, n * 1000 + 999)); tudo.push(...l); if (l.length < 1000) break; } return tudo; };
+      return (await Promise.all([ler((q) => q.in('tipo', ['visita', 'proposta'])), ler((q) => q.eq('tipo', 'etapa').like('texto', '%>concluido'))])).flat();
+    },
     async criarEvento(ev) { ok(await sb.from('lead_eventos').insert(ev)); },
     async atualizarEvento(id, campos) { ok(await sb.from('lead_eventos').update(campos).eq('id', id)); },
     async excluirEvento(id) { ok(await sb.from('lead_eventos').delete().eq('id', id)); },

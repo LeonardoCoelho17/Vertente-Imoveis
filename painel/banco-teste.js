@@ -39,6 +39,7 @@ export async function criarBanco() {
     async leads() { return (await todos('leads')).sort((a, z) => z.criado_em.localeCompare(a.criado_em)); },
     async equipe() { return [{ user_id: 'teste', nome: 'Pessoa de teste' }]; },
     async eventos(lead) { return (await todos('eventos')).filter((e) => e.lead_id === lead).sort((a, z) => z.criado_em.localeCompare(a.criado_em)); },
+    async eventosPainel() { return (await todos('eventos')).filter((e) => ['visita', 'proposta'].includes(e.tipo) || (e.tipo === 'etapa' && e.texto.endsWith('>concluido'))).sort((a, z) => z.criado_em.localeCompare(a.criado_em)); },
     async criarEvento(ev) { const id = crypto.randomUUID(); await gravar('eventos', id, { texto: '', canal: '', imovel_codigo: '', quando: null, valor: null, situacao: '', ...ev, id, autor: 'teste', criado_em: new Date().toISOString() }); },
     async atualizarEvento(id, campos) { await gravar('eventos', id, { ...(await ler('eventos', id)), ...campos }); },
     excluirEvento: (id) => apagar('eventos', id),
