@@ -1,0 +1,45 @@
+/* Vertente Imóveis — animações do site. Só opacity e transform.
+   Tudo depende da classe "anima" no <html>, ligada por js/animacoes.js. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  @keyframes an-abre { from { opacity: 0; transform: translateY(22px); } }
+  @keyframes an-sobe { from { opacity: 0; transform: translateY(26px); } }
+  @keyframes an-foto { from { opacity: 0; transform: scale(.985); } }
+  @keyframes an-zoom { from { transform: scale(1.07); } to { transform: scale(1); } }
+
+  /* Abertura da home */
+  .anima .hero :is(.sobretitulo, h1, .hero__descricao, .hero__rodape, .busca) { animation: an-abre .9s cubic-bezier(.22, 1, .36, 1) .15s backwards; }
+  .anima .hero h1 { animation-delay: .3s; }
+  .anima .hero .hero__descricao { animation-delay: .45s; }
+  .anima .hero .hero__rodape { animation-delay: .65s; }
+  .anima .hero .busca { animation-delay: .8s; }
+  .anima .hero__slide img { transform: scale(1); transition: none; }
+  .anima .hero__slide:first-child img { animation: an-zoom 8s ease-out; }
+
+  /* Indicadores: a barrinha branca enche por cima da apagada */
+  .anima .hero__ponto { position: relative; }
+  .anima .hero__ponto[aria-selected="true"]::before { background: rgba(255, 255, 255, .45); }
+  .anima .hero__ponto::after { content: ""; position: absolute; left: 0; top: calc(50% - 1.5px); width: 100%; height: 3px; border-radius: 3px; background: var(--branco); transform: scaleX(0); transform-origin: left; }
+
+  /* Cabeçalho */
+  .anima .topo::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; box-shadow: 0 6px 24px rgba(28, 20, 22, .1); opacity: 0; transition: opacity .35s ease; }
+  .anima .topo__logo img { transform-origin: left center; transition: transform .35s ease; }
+  .anima.an-rolou .topo::after { opacity: 1; }
+  .anima.an-rolou .topo__logo img { transform: scale(.92); }
+
+  /* Conteúdo ao rolar (mesma lista de js/animacoes.js) */
+  .anima :is(.vitrine__titulo > *, .metodo__intro > *, .titulo-secao, .card, .metodo__item, .banner, .anuncie, .imovel-galeria > *, .imovel-cabecalho, .imovel-numeros, .imovel-bloco:not(#bloco-ficha), #bloco-ficha > h2, .imovel-ficha > div, .imovel-valor, .imovel-lateral > .ajuda):not(.an-ok) { opacity: 0; }
+  .anima .an-entra { animation: an-sobe .8s cubic-bezier(.22, 1, .36, 1) var(--an-atraso, 0s) backwards; }
+  .anima .imovel-galeria > .an-entra { animation-name: an-foto; }
+
+  /* Como trabalhamos: linha embaixo do número, sem ocupar espaço */
+  .anima .metodo__numero { position: relative; }
+  .anima .metodo__numero::after { content: ""; position: absolute; left: 0; bottom: -5px; width: 40px; height: 1px; background: #490312; transform: scaleX(0); transform-origin: left; transition: transform .8s cubic-bezier(.22, 1, .36, 1) .35s; }
+  .anima .metodo__item.an-ok .metodo__numero::after { transform: scaleX(1); }
+
+  /* Foto do card: só com mouse, para não ficar presa no toque */
+  @media (hover: hover) {
+    .anima .card .fotos { overflow: hidden; }
+    .anima .card .fotos__trilho { transition: transform .9s cubic-bezier(.22, 1, .36, 1); }
+    .anima .card:hover .fotos__trilho { transform: scale(1.045); }
+  }
+}

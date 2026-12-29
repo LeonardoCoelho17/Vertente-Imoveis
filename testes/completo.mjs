@@ -232,6 +232,18 @@ try {
   await c.goto(SITE + '/painel/#/conta'); await c.fill('[name=a]', 'senha-nova-1'); await c.fill('[name=b]', 'senha-nova-1'); await c.click('#trocar-senha button'); await c.getByText('Senha trocada').waitFor(); assert.equal(senhas.get('um@teste.com'), 'senha-nova-1');
   await p.locator('.eq__item', { hasText: 'Corretor Um' }).locator('[data-senha]').click(); await p.locator('#janela-senha pre').waitFor(); assert.ok((await p.innerText('#janela-senha pre')).includes(senhas.get('um@teste.com')) && senhas.get('um@teste.com') !== 'senha-nova-1'); await p.click('#janela-senha [data-fechar]');
   await p.locator('.eq__item', { hasText: 'Corretor Um' }).locator('[data-ativo]').click(); await p.getByText('Sem acesso').waitFor(); await c.reload(); await c.getByText('Acesso ainda não liberado').waitFor(); assert.deepEqual(await ler('leads'), []); await cx.close(); passou('corretor na tela: menu curto, imóvel só para consulta, atendimento próprio, senha e corte de acesso');
+  // ---------- Animações do site: nada fica escondido, valores certos, só opacity e transform
+  const casa = '/imovel/casa-carlos-guinle-412651/'; const escondidos = (x) => x.evaluate(() => [...document.querySelectorAll('main *')].filter((e) => e.offsetParent && !e.matches('.chip input') && !e.closest('.hero__slides, .card__foto, .armadilha') && getComputedStyle(e).opacity === '0').length);
+  const visto = {}; for (const [nome, op] of [['com', { reducedMotion: 'no-preference' }], ['reduzido', { reducedMotion: 'reduce' }], ['semjs', { reducedMotion: 'no-preference', javaScriptEnabled: false }]]) {
+    const xs = await nav.newContext({ viewport: { width: 1440, height: 900 }, ...op }); const x = await xs.newPage(); x.setDefaultTimeout(15000); x.on('pageerror', (e) => erros.push('site animado: ' + e.message));
+    for (const u of ['/', '/comprar', casa]) {
+      await x.goto(SITE + u); if (nome === 'com') { const h = await x.evaluate(() => document.body.scrollHeight); for (let y = 0; y <= h; y += 500) { await x.mouse.wheel(0, 500); await x.waitForTimeout(120); } await x.waitForTimeout(1700); assert.equal(await x.evaluate(() => document.documentElement.className), 'anima an-rolou'); } else if (nome === 'reduzido') assert.equal(await x.evaluate(() => document.documentElement.className), '');
+      assert.equal(await escondidos(x), 0, nome + ' ' + u);
+    }
+    if (nome !== 'semjs') visto[nome] = await x.evaluate(() => ['numeros', 'preco', 'ficha', 'titulo'].map((k) => document.getElementById(k).textContent)); await xs.close();
+  }
+  assert.deepEqual(visto.com, visto.reduzido); const quadros = readFileSync(path.join(raiz, 'site/css/animacoes.css'), 'utf8').match(/@keyframes.*/g).join(' ') + readFileSync(path.join(raiz, 'site/js/animacoes.js'), 'utf8').match(/animate\(.*/g).join(' ');
+  assert.ok(!/width:|height:|top:|left:|margin|filter:/.test(quadros)); passou('site animado: tudo aparece, números certos, sem JS e com movimento reduzido');
   sql("update imoveis set status='vendido'"); assert.match(await gerarA(), /0 imóveis no site, 0/); assert.ok(!existsSync(path.join(raiz, 'dist/imovel'))); passou('vendido sai do site e dos portais');
   // ---------- Animações: valores finais certos, só opacity e transform, clique livre e respeito a "reduzir movimento"
   const am = await nav.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'no-preference', storageState: await ctx.storageState() }); const m = await am.newPage(); m.setDefaultTimeout(15000); m.on('pageerror', (e) => erros.push('animações: ' + e.message));

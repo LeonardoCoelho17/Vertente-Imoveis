@@ -65,6 +65,7 @@ for (const [de, para] of contatos) if (!para) avisos.push(`Falta preencher nas C
 const pagina = (html, caminho, indexar = true) => {
   let h = preencher(html);
   if (real) h = h.replace(/\s*<p class="aviso-exemplo">.*?<\/p>/s, '');
+  h = h.replace('</head>', '  <link rel="stylesheet" href="/css/animacoes.css">\n  <script src="/js/animacoes.js"></script>\n</head>');
   return h.replace('</head>', `  ${real && indexar ? `<link rel="canonical" href="${esc(config.dominio + caminho)}">` : '<meta name="robots" content="noindex">'}\n</head>`);
 };
 const html = {};
