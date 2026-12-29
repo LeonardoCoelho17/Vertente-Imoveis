@@ -18,12 +18,11 @@ O código está pronto para ligar. Faltam as contas, que são criadas por vocês
 5. No **SQL Editor**, rode `supabase/02-primeiro-usuario.sql`, trocando o e-mail e o nome. Sem isso a pessoa entra, mas não vê nada.
 6. Anote o endereço do projeto e a chave **pública** (anon ou publishable). Nunca use a chave `service_role` ou `secret`.
 
-## 2. Hospedagem (Cloudflare Pages)
-1. Coloque este projeto num repositório **privado** do GitHub.
-2. Na Cloudflare, crie um projeto Pages ligado a ele. Comando: `npm run build`. Pasta: `dist`.
-3. Em variáveis de ambiente, preencha `SUPABASE_URL` e `SUPABASE_ANON_KEY`. Sem elas o site sai em modo de teste, com imóveis de exemplo.
-4. Crie um **Deploy hook** e copie o link.
-5. Só no fim, aponte o domínio vertenteimoveis.com.br.
+## 2. Hospedagem (Cloudflare Workers)
+1. O projeto `vertente-imoveis` está ligado a este repositório: cada envio ao ramo `main` publica o site.
+2. A configuração está em `wrangler.jsonc`, e o banco usado, em `banco-publico.json` (só dados públicos). Não é preciso cadastrar variáveis.
+3. Em **Settings > Builds > Deploy Hooks**, crie um link para o ramo `main`. Ele vai nas Configurações do painel. **Não coloque esse link no repositório.**
+4. Só no fim, aponte o domínio vertenteimoveis.com.br.
 
 ## 3. Painel (`/painel/`)
 1. Em **Configurações**, preencha contatos, CRECI e o link de publicação.

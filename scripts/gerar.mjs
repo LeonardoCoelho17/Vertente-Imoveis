@@ -1,6 +1,6 @@
 // Gera a pasta dist/ (site + painel + arquivo dos portais).
-// Com SUPABASE_URL e SUPABASE_ANON_KEY: site de verdade, lendo o banco.
-// Sem elas: modo de teste, com imóveis de exemplo e escondido do Google.
+// Na Cloudflare, ou com SUPABASE_URL e SUPABASE_ANON_KEY: site de verdade, lendo o banco.
+// Fora disso: modo de teste, com imóveis de exemplo e escondido do Google.
 import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -8,8 +8,11 @@ import { paraSite, gerarVrsync } from '../comum/publicacao.js';
 
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dist = path.join(raiz, 'dist');
-const url = (process.env.SUPABASE_URL || '').replace(/\/+$/, '');
-const chave = process.env.SUPABASE_ANON_KEY || '';
+// Na Cloudflare, usa o banco de banco-publico.json (endereço e chave pública, que qualquer visitante já vê).
+const nuvem = process.env.WORKERS_CI || process.env.CF_PAGES;
+const padrao = nuvem ? JSON.parse(await readFile(path.join(raiz, 'banco-publico.json'), 'utf8')) : {};
+const url = (process.env.SUPABASE_URL || padrao.url || '').replace(/\/+$/, '');
+const chave = process.env.SUPABASE_ANON_KEY || padrao.chave || '';
 if (!url !== !chave) throw new Error('Preencha SUPABASE_URL e SUPABASE_ANON_KEY juntas.');
 const real = !!url;
 const avisos = [];
