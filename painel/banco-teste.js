@@ -21,7 +21,7 @@ export async function criarBanco() {
 
   return {
     modo: 'teste',
-    async sessao() { return { id: 'teste', email: 'teste', daEquipe: true }; },
+    async sessao() { return { id: 'teste', email: 'teste', daEquipe: true, papel: localStorage.getItem('vertente-papel') || 'admin' }; },
     async entrar() {}, async sair() {},
     async carregar() {
       const nomes = await chaves('config'); const valores = await todos('config');
@@ -37,7 +37,9 @@ export async function criarBanco() {
     excluirImovel: (c) => apagar('imoveis', c),
     salvarConfig: (c, v) => gravar('config', c, v),
     async leads() { return (await todos('leads')).sort((a, z) => z.criado_em.localeCompare(a.criado_em)); },
-    async equipe() { return [{ user_id: 'teste', nome: 'Pessoa de teste' }]; },
+    async equipe() { return [{ user_id: 'teste', nome: 'Pessoa de teste', papel: 'admin', ativo: true }]; },
+    async listaEquipe() { return [{ user_id: 'teste', nome: 'Pessoa de teste', email: 'teste@exemplo.com', papel: 'admin', ativo: true }, { user_id: 't2', nome: 'Corretor de exemplo', email: 'corretor@exemplo.com', papel: 'corretor', ativo: true }]; },
+    async criarPerfil() { throw new Error('No modo de teste não dá para criar perfis.'); }, async novaSenha() { return this.criarPerfil(); }, async mudarCorretor() { return this.criarPerfil(); }, async trocarSenha() { return this.criarPerfil(); },
     async eventos(lead) { return (await todos('eventos')).filter((e) => e.lead_id === lead).sort((a, z) => z.criado_em.localeCompare(a.criado_em)); },
     async eventosPainel() { return (await todos('eventos')).filter((e) => ['visita', 'proposta'].includes(e.tipo) || (e.tipo === 'etapa' && e.texto.endsWith('>concluido'))).sort((a, z) => z.criado_em.localeCompare(a.criado_em)); },
     async criarEvento(ev) { const id = crypto.randomUUID(); await gravar('eventos', id, { texto: '', canal: '', imovel_codigo: '', quando: null, valor: null, situacao: '', ...ev, id, autor: 'teste', criado_em: new Date().toISOString() }); },

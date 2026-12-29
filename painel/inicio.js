@@ -1,7 +1,7 @@
 // Dashboard: agenda, negócios, dinheiro, vitrine com artes para redes sociais e resultado.
 // Só usa o que está cadastrado; quando falta dado, a tela diz o que falta.
 export function criarInicio(ctx) {
-  const { S, $, $$, esc, ico, moeda, num, reais, toast, blobUrl, carregarLogo, emBranco, abrirImagem, paraBlob, urlNoSite, fone, ETAPAS, LIMITE_PARADO, NEGOCIO, SEM_COMODOS, diasParado, hojeLocal, diaBr } = ctx;
+  const { admin, S, $, $$, esc, ico, moeda, num, reais, toast, blobUrl, carregarLogo, emBranco, abrirImagem, paraBlob, urlNoSite, fone, ETAPAS, LIMITE_PARADO, NEGOCIO, SEM_COMODOS, diasParado, hojeLocal, diaBr } = ctx;
   const V = { foco: 'equipe', modo: 'mes', ref: hojeLocal().slice(0, 7), cap: 0, oculto: false };
   const DIA = 864e5;
   const mesDe = (iso) => new Date(iso).toLocaleDateString('sv-SE').slice(0, 7);
@@ -90,11 +90,11 @@ export function criarInicio(ctx) {
       <section class="d-sec" id="d-negocios"><header><span class="d-sobre">Negócios</span><h2>${mesa.length ? plural(mesa.length, 'venda em proposta', 'vendas em proposta') : 'Seus atendimentos por etapa'}</h2></header>
         <div class="d-etapas">${etapas.map(({ k, n, v }) => `<a class="cartao d-etapa" href="#/contatos"><span>${ETAPAS[k]}</span>${ico({ novo: 'pessoa', atendimento: 'contato', visita: 'pino', proposta: 'papel', concluido: 'ok' }[k], 40)}<strong>${n}</strong><small>${v ? din(moeda(v)) : '&nbsp;'}</small></a>`).join('')}</div></section>
 
-      <section class="d-sec" id="d-dinheiro"><header><div><span class="d-sobre">Dinheiro · ${esc(periodo)}</span><h2>Comissão das vendas fechadas</h2></div>${seletor(periodo, atual)}</header>
-        <div class="d-dinheiro"><div class="cartao d-total"><span>Comissão em ${esc(periodo.toLowerCase())}</span><strong>${din(reais(soma(vendas, 'comissao')))}</strong><p>${vendas.length ? `${plural(vendas.length, 'venda', 'vendas')} · ${din(reais(soma(vendas, 'valor')))} em valor vendido` : 'Nenhuma venda fechada neste período.'}${locacoes ? ` · ${plural(locacoes, 'locação fechada', 'locações fechadas')}, fora desta conta` : ''}</p>
-            ${semConta.length ? `<div class="aviso aviso--alerta">${ico('alerta')}<div><p>${plural(semConta.length, 'venda ficou', 'vendas ficaram')} fora da comissão por falta de valor ou porcentagem:</p><p>${semConta.map((n) => n.im ? `<a href="#/imovel/${encodeURIComponent(n.im.codigo)}">${esc(n.x.nome)} (${esc(n.im.codigo)})</a>` : `<button type="button" data-lead="${esc(n.x.id)}">${esc(n.x.nome)}, sem imóvel ligado</button>`).join(', ')}</p></div></div>` : ''}
+      <section class="d-sec" id="d-dinheiro"><header><div><span class="d-sobre">Dinheiro · ${esc(periodo)}</span><h2>${admin() ? 'Comissão das vendas fechadas' : 'Suas vendas fechadas'}</h2></div>${seletor(periodo, atual)}</header>
+        <div class="d-dinheiro"><div class="cartao d-total"><span>${admin() ? 'Comissão' : 'Valor vendido'} em ${esc(periodo.toLowerCase())}</span><strong>${din(reais(soma(vendas, admin() ? 'comissao' : 'valor')))}</strong><p>${vendas.length ? `${plural(vendas.length, 'venda', 'vendas')} ${admin() ? `· ${din(reais(soma(vendas, 'valor')))} em valor vendido` : ''}` : 'Nenhuma venda fechada neste período.'}${locacoes ? ` · ${plural(locacoes, 'locação fechada', 'locações fechadas')}, fora desta conta` : ''}</p>
+            ${admin() && semConta.length ? `<div class="aviso aviso--alerta">${ico('alerta')}<div><p>${plural(semConta.length, 'venda ficou', 'vendas ficaram')} fora da comissão por falta de valor ou porcentagem:</p><p>${semConta.map((n) => n.im ? `<a href="#/imovel/${encodeURIComponent(n.im.codigo)}">${esc(n.x.nome)} (${esc(n.im.codigo)})</a>` : `<button type="button" data-lead="${esc(n.x.id)}">${esc(n.x.nome)}, sem imóvel ligado</button>`).join(', ')}</p></div></div>` : ''}
             ${peloCadastro ? `<p class="d-nota">${plural(peloCadastro, 'venda usa', 'vendas usam')} o preço do cadastro, porque não há proposta registrada.</p>` : ''}</div>
-          <div class="cartao d-total d-total--menor"><span>Na mesa agora</span><strong>${mesa.length ? din(reais(soma(mesa, 'comissao'))) : 'Nada na mesa'}</strong><p>${mesa.length ? `Comissão possível de ${plural(mesa.length, 'proposta', 'propostas')}, somando ${din(reais(soma(mesa, 'valor')))}.${mesa.some((n) => n.comissao == null) ? ' Falta valor ou porcentagem em alguma.' : ''}` : 'A próxima proposta aparece aqui com a comissão dela.'}</p></div></div></section>
+          <div class="cartao d-total d-total--menor"><span>Na mesa agora</span><strong>${mesa.length ? din(reais(soma(mesa, admin() ? 'comissao' : 'valor'))) : 'Nada na mesa'}</strong><p>${!admin() ? (mesa.length ? `Valor de ${plural(mesa.length, 'proposta', 'propostas')} em andamento.` : 'A próxima proposta aparece aqui.') : mesa.length ? `Comissão possível de ${plural(mesa.length, 'proposta', 'propostas')}, somando ${din(reais(soma(mesa, 'valor')))}.${mesa.some((n) => n.comissao == null) ? ' Falta valor ou porcentagem em alguma.' : ''}` : 'A próxima proposta aparece aqui com a comissão dela.'}</p></div></div></section>
 
       <section class="d-sec" id="d-vitrine"><header><div><span class="d-sobre">Vitrine</span><h2>${!ativos ? 'Nenhum imóvel ativo' : vit[0].leads + vit[0].visitas ? 'Os imóveis mais procurados' : 'Imóveis prontos para postar'}</h2><p>Procura dos últimos 90 dias: atendimentos e visitas registrados aqui no painel.</p></div></header>
         ${ativos ? `<div class="d-vitrine">${vit.slice(0, 5).map((v, k) => `<article><button type="button" class="d-story" data-arte="${esc(v.i.codigo)}" aria-label="Criar arte de ${esc(v.i.titulo)}">${capaDe(v.i) ? `<img src="${capaDe(v.i)}" alt="" loading="lazy">` : ''}${v.leads + v.visitas ? `<b>${k + 1}º</b>` : ''}<div><i>${esc(NEGOCIO[v.i.negocio])}</i><strong>${esc(v.i.titulo)}</strong><span>${esc(v.i.bairro)}</span><em>${esc(precoTexto(v.i))}</em></div></button>
@@ -181,13 +181,13 @@ export function criarInicio(ctx) {
     S.ocupado = true; j.showModal(); redesenhar();
   }
 
-  return async function telaInicio() {
+  async function telaInicio() {
     const v = $('#vista');
-    v.innerHTML = `<div class="topo-mobile">Vertente</div><header class="d-topo"><h1>Dashboard</h1><nav aria-label="Partes do dashboard">${[['destaques', 'Destaques'], ['agora', 'Agora'], ['negocios', 'Negócios'], ['dinheiro', 'Dinheiro'], ['vitrine', 'Vitrine'], ['resultado', 'Resultado']].map(([k, t]) => `<button type="button" data-ir="#d-${k}">${t}</button>`).join('')}</nav>
-      <div class="d-topo__acoes"><select class="pilula" id="d-foco" aria-label="De quem são os números"><option value="equipe">Toda a equipe</option><option value="eu" ${V.foco === 'eu' ? 'selected' : ''}>Só os meus</option></select><button type="button" class="icone" id="d-olho" aria-pressed="${V.oculto}" aria-label="Ocultar valores" title="Ocultar ou mostrar valores">${ico('olho')}</button></div></header>
+    v.innerHTML = `<div class="topo-mobile topo-mobile--conta">Vertente<a href="#/conta">Minha conta</a></div><header class="d-topo"><h1>Dashboard</h1><nav aria-label="Partes do dashboard">${[['destaques', 'Destaques'], ['agora', 'Agora'], ['negocios', 'Negócios'], ['dinheiro', 'Dinheiro'], ['vitrine', 'Vitrine'], ['resultado', 'Resultado']].map(([k, t]) => `<button type="button" data-ir="#d-${k}">${t}</button>`).join('')}</nav>
+      <div class="d-topo__acoes">${admin() ? `<select class="pilula" id="d-foco" aria-label="De quem são os números"><option value="equipe">Toda a equipe</option><option value="eu" ${V.foco === 'eu' ? 'selected' : ''}>Só os meus</option></select>` : ''}<button type="button" class="icone" id="d-olho" aria-pressed="${V.oculto}" aria-label="Ocultar valores" title="Ocultar ou mostrar valores">${ico('olho')}</button></div></header>
       <div id="dash"></div><dialog class="janela janela--arte" id="janela-arte"></dialog>`;
     pintar();
-    $('#d-foco').addEventListener('change', (e) => { V.foco = e.target.value; pintar(); });
+    $('#d-foco')?.addEventListener('change', (e) => { V.foco = e.target.value; pintar(); });
     $('#d-olho').addEventListener('click', (e) => { V.oculto = !V.oculto; e.currentTarget.setAttribute('aria-pressed', V.oculto); $('#dash').classList.toggle('dash--oculto', V.oculto); });
     v.onclick = (e) => {
       const b = e.target.closest('button'); if (!b || b.closest('dialog')) return; const q = b.dataset;
@@ -199,5 +199,6 @@ export function criarInicio(ctx) {
     };
     const dash = $('#dash');
     try { S.eventos = await S.banco.eventosPainel(); if (dash.isConnected && !S.ocupado) pintar(); } catch (e) { toast('Propostas e visitas não carregaram: ' + e.message, 5000); }
-  };
+  }
+  return { telaInicio, abrirArte };
 }

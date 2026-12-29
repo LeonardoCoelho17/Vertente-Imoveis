@@ -2,6 +2,7 @@
 // Cadastro, fotos com marca d'água, contatos do site e publicação.
 import { STATUS, NEGOCIO, TIPOS, COMERCIAIS, SEM_COMODOS, CARACTERISTICAS, slug, caminhoImovel } from './comum/referencia.js';
 import { criarInicio } from './inicio.js';
+import { criarEquipe } from './equipe.js';
 import { IMOVEL_INICIAL, FOTOS_INICIAIS } from './imovel-inicial.js';
 
 // ---------------------------------------------------------------- utilidades
@@ -56,7 +57,7 @@ const CONFIG_PADRAO = {
 };
 
 // ---------------------------------------------------------------- estado
-const S = { banco: null, imoveis: new Map(), leads: [], equipe: [], eventos: [], eu: null, abrirLead: null, publicacao: {}, config: clone(CONFIG_PADRAO), carregado: false, form: null, uploadsSessao: new Set() };
+const S = { banco: null, imoveis: new Map(), leads: [], equipe: [], eventos: [], eu: null, papel: null, abrirLead: null, publicacao: {}, config: clone(CONFIG_PADRAO), carregado: false, form: null, uploadsSessao: new Set() };
 
 // ---------------------------------------------------------------- pendências
 // Cada falta diz a etapa do cadastro (0 a 5) e o campo onde se resolve.
@@ -204,12 +205,16 @@ const ROTAS = [
   ['#/novo', 'Novo imóvel', 'mais'],
   ['#/contatos', 'Atendimentos', 'contato'],
   ['#/publicar', 'Publicar', 'enviar'],
+  ['#/equipe', 'Equipe', 'pessoa'],
   ['#/config', 'Configurações', 'engrenagem']
 ];
+// O banco já recusa o que o corretor não pode; aqui é só para não mostrar o que não funcionaria.
+const admin = () => S.papel === 'admin';
+const SO_ADMIN = ['#/novo', '#/publicar', '#/equipe', '#/config'];
 function montarNav() {
   const novos = S.leads.filter((l) => l.situacao === 'novo').length;
   const atual = $('#nav [aria-current]')?.getAttribute('href');
-  $('#nav').innerHTML = ROTAS.map(([h, t, i]) => `<a href="${h}">${ico(i)}<span>${t}</span>${h === '#/contatos' && novos ? `<b class="nav__novos" aria-label="${novos} novos">${novos}</b>` : ''}</a>`).join('');
+  $('#nav').innerHTML = ROTAS.filter(([h]) => admin() || !SO_ADMIN.includes(h)).map(([h, t, i]) => `<a href="${h}">${ico(i)}<span>${t}</span>${h === '#/contatos' && novos ? `<b class="nav__novos" aria-label="${novos} novos">${novos}</b>` : ''}</a>`).join('');
   if (atual) marcarNav(atual);
 }
 function marcarNav(h) { $$('#nav a').forEach((a) => { if (a.getAttribute('href') === h) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }); }
@@ -225,6 +230,10 @@ async function rota() {
   const v = $('#vista');
   v.oninput = v.onclick = null;
   if (!S.carregado) return;
+  if (!admin() && SO_ADMIN.includes(h)) { location.replace('#/inicio'); return; }
+  if (h === '#/equipe') { marcarNav(h); return perfis.telaEquipe(); }
+  if (h === '#/conta') { marcarNav(''); return perfis.telaConta(); }
+  if (!admin() && h.startsWith('#/imovel/')) { marcarNav('#/imoveis'); return perfis.telaImovel(decodeURIComponent(h.slice(9))); }
   if (h === '#/novo') { marcarNav('#/novo'); return telaForm(null); }
   if (h.startsWith('#/imovel/')) { marcarNav('#/imoveis'); return telaForm(decodeURIComponent(h.slice(9))); }
   if (h === '#/contatos') { marcarNav('#/contatos'); return telaContatos(); }
@@ -257,14 +266,14 @@ function cartaoImovel(i) {
       ${n > 1 ? `<div class="icard__tracos" aria-hidden="true">${i.fotos.slice(0, 10).map((_, k) => `<i class="${k ? '' : 'on'}"></i>`).join('')}</div>` : ''}</div>
     <a class="icard__abrir" href="${href}" aria-label="Abrir ${esc(i.titulo || 'imóvel')}, código ${esc(i.codigo)}"></a>
     ${n > 1 ? `<button type="button" class="icard__seta icard__seta--esq" data-passa="-1" aria-label="Foto anterior">${ico('esq', 18)}</button><button type="button" class="icard__seta icard__seta--dir" data-passa="1" aria-label="Próxima foto">${ico('dir', 18)}</button>` : ''}
-    <details class="icard__menu"><summary aria-label="Mais opções do imóvel ${esc(i.codigo)}">${ico('pontos', 18)}</summary><div><a href="${href}">Editar imóvel</a>${i.status === 'ativo' && i.publicar?.site ? `<a href="${esc(urlNoSite(i))}" target="_blank" rel="noopener">Ver no site</a><button type="button" data-copiar>Copiar link</button>` : ''}</div></details>
+    <details class="icard__menu"><summary aria-label="Mais opções do imóvel ${esc(i.codigo)}">${ico('pontos', 18)}</summary><div><a href="${href}">${admin() ? 'Editar imóvel' : 'Ver imóvel'}</a>${i.status === 'ativo' && i.publicar?.site ? `<a href="${esc(urlNoSite(i))}" target="_blank" rel="noopener">Ver no site</a><button type="button" data-copiar>Copiar link</button>` : ''}</div></details>
     <div class="icard__corpo"><div class="icard__nome"><h2>${esc(i.bairro || 'Sem bairro')}</h2><span class="etiqueta st-${esc(i.status)}">${esc(STATUS[i.status] || i.status)}</span></div>
       <p class="icard__local">${ico('pino', 15)}<span>${esc([`${e.cidade || 'Teresópolis'} - ${e.uf || 'RJ'}`, e.condominioNome].filter(Boolean).join(' · '))}</span></p>
       <div class="icard__comodos">${semCom ? '' : dado('cama', 'Quartos', inteiro(i.quartos)) + dado('suite', 'Suítes', inteiro(i.suites)) + dado('banho', 'Banheiros', inteiro(i.banheiros)) + dado('carro', 'Vagas', inteiro(i.vagas))}</div>
       <div class="icard__medidas">${dado('terreno', 'Área total', area(i.areaTotal))}${dado('planta', 'Área privativa', area(i.area))}${dado('imposto', 'IPTU', valor(i.iptu))}${dado('predio', 'Condomínio', valor(i.condominio))}</div></div>
-    <footer class="icard__pe"><span class="icard__captador">${ico('pessoa', 16)}<span>${esc(i.captacao?.captador || 'Sem captador')}</span></span>
+    <footer class="icard__pe">${admin() ? `<span class="icard__captador">${ico('pessoa', 16)}<span>${esc(i.captacao?.captador || 'Sem captador')}</span></span>` : ''}
       <span class="canais"><span class="canal ${i.status === 'ativo' && i.publicar?.site ? 'canal--on' : ''}">Site</span><span class="canal ${i.status === 'ativo' && i.publicar?.portais ? 'canal--on' : ''}">Portais</span></span>
-      ${p.length ? `<span class="pend" title="${esc(p.join(' · '))}">${p.length} ${p.length === 1 ? 'pendência' : 'pendências'}</span>` : '<span class="icard__ok">Completo</span>'}</footer></article>`;
+      ${!admin() ? '' : p.length ? `<span class="pend" title="${esc(p.join(' · '))}">${p.length} ${p.length === 1 ? 'pendência' : 'pendências'}</span>` : '<span class="icard__ok">Completo</span>'}</footer></article>`;
 }
 
 function telaLista() {
@@ -286,7 +295,7 @@ function telaLista() {
       <div class="barra-imoveis__titulo"><h1>Imóveis</h1><span id="conta"></span></div>
       <input type="search" class="campo-linha" id="f-busca" placeholder="Buscar por código, título, bairro ou condomínio" value="${esc(F.busca)}" aria-label="Buscar">
       <div class="alterna" role="group" aria-label="Modo de ver">${[['grade', 'Grade'], ['lista', 'Lista']].map(([k, t]) => `<button type="button" data-vista="${k}" aria-pressed="${vistaLista === k}">${ico(k, 17)} ${t}</button>`).join('')}</div>
-      <a class="btn btn--vinho" href="#/novo">${ico('mais', 18)} Novo imóvel</a>
+      ${admin() ? `<a class="btn btn--vinho" href="#/novo">${ico('mais', 18)} Novo imóvel</a>` : ''}
     </header>
     <div class="filtros filtros--pilulas" id="filtros"></div>
     <p class="barra-imoveis__resumo">${ativos.length} ${ativos.length === 1 ? 'ativo' : 'ativos'} · ${ativos.filter((i) => i.publicar?.site).length} no site · ${ativos.filter((i) => i.publicar?.portais).length} nos portais</p>
@@ -305,8 +314,8 @@ function telaLista() {
     $('#conta').textContent = lista.length === todos.length ? todos.length : `${lista.length} de ${todos.length}`;
     $('#lista').className = vistaLista === 'lista' || !lista.length ? 'cartao' : 'grade-imoveis';
     if (!todos.length) {
-      $('#lista').innerHTML = `<div class="vazio">${ico('casa', 36)}<h2>Nenhum imóvel cadastrado</h2><p>Comece pelo primeiro imóvel captado.</p><a class="btn btn--vinho" href="#/novo">Cadastrar imóvel</a> <button type="button" class="btn btn--contorno" id="trazer">Trazer o imóvel 412651</button></div>`;
-      $('#trazer').addEventListener('click', trazerInicial);
+      $('#lista').innerHTML = `<div class="vazio">${ico('casa', 36)}<h2>Nenhum imóvel cadastrado</h2>${admin() ? '<p>Comece pelo primeiro imóvel captado.</p><a class="btn btn--vinho" href="#/novo">Cadastrar imóvel</a> <button type="button" class="btn btn--contorno" id="trazer">Trazer o imóvel 412651</button>' : '<p>Quando houver imóvel liberado, ele aparece aqui.</p>'}</div>`;
+      $('#trazer')?.addEventListener('click', trazerInicial);
       return;
     }
     if (!lista.length) { $('#lista').innerHTML = `<div class="vazio"><h2>Nada encontrado</h2><p>Ajuste a busca ou os filtros.</p></div>`; return; }
@@ -314,7 +323,7 @@ function telaLista() {
     $('#lista').innerHTML = `<table class="tabela"><thead><tr><th>Imóvel</th><th>Valor</th><th>Status</th><th>Publicado em</th><th>Pendências</th><th>Atualizado</th></tr></thead><tbody>
       ${lista.map((i) => {
         const capa = i.fotos?.[0];
-        const p = pendencias(i);
+        const p = admin() ? pendencias(i) : [];
         const valor = i.negocio === 'locacao' ? `${moeda(i.precoLocacao)}<small>/mês</small>` : moeda(i.preco);
         return `<tr data-cod="${esc(i.codigo)}" tabindex="0">
           <td class="col-item"><div class="item">${capa ? `<img src="${blobUrl(capa.pequena || capa.marcada)}" alt="" loading="lazy">` : `<div class="sem-foto">${ico('foto')}</div>`}
@@ -1043,7 +1052,7 @@ function telaContatos() {
       const titulo = { etapa: `${ETAPAS[de] || de} → ${ETAPAS[para] || para}`, followup: `Follow-up · ${e.canal}`, visita: `Visita · ${e.quando ? dataHora(e.quando) : ''} · ${e.canal}`, proposta: `Proposta · ${moeda(e.valor)}`, perda: `Perdido · ${e.canal}` }[e.tipo];
       return `<li class="evento evento--${esc(e.tipo)}" data-ev="${esc(e.id)}"><div><b>${esc(titulo)}</b>${e.imovel_codigo ? `<span class="item__sub">Imóvel ${esc(e.imovel_codigo)}</span>` : ''}${e.tipo !== 'etapa' && e.texto ? `<p>${esc(e.texto)}</p>` : ''}
         <span class="item__sub">${esc([nomeEquipe(e.autor), dataHora(e.criado_em)].filter(Boolean).join(' · '))}</span></div>
-        <div class="evento__acoes">${sits ? `<select data-ev-sit aria-label="Situação">${opcoes(sits, e.situacao)}</select>` : ''}${e.tipo !== 'etapa' ? `<button type="button" class="icone" data-ev-apagar aria-label="Apagar registro">${ico('lixo', 17)}</button>` : ''}</div></li>`;
+        <div class="evento__acoes">${sits ? `<select data-ev-sit aria-label="Situação">${opcoes(sits, e.situacao)}</select>` : ''}${e.tipo !== 'etapa' && (admin() || e.autor === S.eu) ? `<button type="button" class="icone" data-ev-apagar aria-label="Apagar registro">${ico('lixo', 17)}</button>` : ''}</div></li>`;
     };
     const listaEventos = (l, vazio) => eventos === null ? '<p class="item__sub">Carregando…</p>' : l.length ? `<ol class="eventos">${l.map(linhaEvento).join('')}</ol>` : `<p class="coluna__vazia">${vazio}</p>`;
     const ABAS = {
@@ -1052,10 +1061,10 @@ function telaContatos() {
         return `${l.length ? `<dl class="lead__dados">${l.map(([k, r]) => `<div><dt>${r}</dt><dd>${esc(valorLead(k, String(x.dados[k])))}</dd></div>`).join('')}</dl>` : ''}
           <label class="campo"><span>Próximo passo em</span><input type="date" data-campo-lead="proximo_em" value="${esc(x.proximo_em || '')}"></label>
           <label class="campo"><span>Anotações da equipe</span><textarea data-notas maxlength="4000" rows="6">${esc(rascunho)}</textarea></label>
-          <div class="ficha__linha"><button type="button" class="btn btn--vinho btn--pequeno" data-salvar-notas>Salvar anotações</button><button type="button" class="btn btn--texto btn--perigo btn--pequeno" data-apagar>Apagar atendimento</button></div>`;
+          <div class="ficha__linha"><button type="button" class="btn btn--vinho btn--pequeno" data-salvar-notas>Salvar anotações</button>${admin() ? '<button type="button" class="btn btn--texto btn--perigo btn--pequeno" data-apagar>Apagar atendimento</button>' : ''}</div>`;
       }],
       imoveis: ['Imóveis', () => `${codigos().map((c, k) => { const i = S.imoveis.get(c); const f = i?.fotos?.[0]; const v = i && (i.preco || i.precoLocacao);
-        return `<div class="ficha__imovel">${f ? `<img src="${blobUrl(f.pequena || f.marcada)}" alt="">` : ''}<div><b>${esc(i?.titulo || 'Imóvel fora do cadastro')}</b><span class="item__sub">${esc([c, i?.bairro, v ? moeda(v) : ''].filter(Boolean).join(' · '))}${k === 0 && x.imovel_codigo ? ' · principal' : ''}</span>${i ? `<a href="#/imovel/${encodeURIComponent(c)}">Abrir cadastro</a>` : ''}</div><button type="button" class="icone" data-tirar="${esc(c)}" aria-label="Tirar imóvel ${esc(c)}">${ico('lixo', 17)}</button></div>`; }).join('') || '<p class="coluna__vazia">Nenhum imóvel ligado a este atendimento</p>'}
+        return `<div class="ficha__imovel">${f ? `<img src="${blobUrl(f.pequena || f.marcada)}" alt="">` : ''}<div><b>${esc(i?.titulo || 'Imóvel fora do cadastro')}</b><span class="item__sub">${esc([c, i?.bairro, v ? moeda(v) : ''].filter(Boolean).join(' · '))}${k === 0 && x.imovel_codigo ? ' · principal' : ''}</span>${i ? `<a href="#/imovel/${encodeURIComponent(c)}">${admin() ? 'Abrir cadastro' : 'Ver imóvel'}</a>` : ''}</div><button type="button" class="icone" data-tirar="${esc(c)}" aria-label="Tirar imóvel ${esc(c)}">${ico('lixo', 17)}</button></div>`; }).join('') || '<p class="coluna__vazia">Nenhum imóvel ligado a este atendimento</p>'}
         <label class="campo"><span>Adicionar imóvel de interesse</span><select data-por-imovel><option value="">Escolha…</option>${[...S.imoveis.values()].filter((i) => !codigos().includes(i.codigo)).map((i) => `<option value="${esc(i.codigo)}">${esc(i.codigo)} · ${esc(i.titulo || 'Sem título')}</option>`).join('')}</select></label>`],
       historico: ['Histórico', () => listaEventos(eventos || [], 'Nada registrado ainda')],
       visitas: ['Visitas', () => listaEventos((eventos || []).filter((e) => e.tipo === 'visita'), 'Nenhuma visita agendada')],
@@ -1064,7 +1073,7 @@ function telaContatos() {
     const desenhar = () => {
       if (!janela.open) return;
       const k = ORDEM.indexOf(x.situacao); const antes = ORDEM[k - 1], depois = ORDEM[k + 1]; const rola = $('.ficha__meio', janela)?.scrollTop || 0;
-      const equipe = Object.fromEntries([['', 'Ninguém'], ...S.equipe.map((e) => [e.user_id, e.nome || 'Sem nome'])]);
+      const equipe = Object.fromEntries([['', 'Ninguém'], ...S.equipe.filter((e) => e.ativo || e.user_id === x.responsavel).map((e) => [e.user_id, e.nome || 'Sem nome'])]);
       const [titulo, campos] = acao ? FORMS[acao]() : [];
       janela.innerHTML = `<div class="ficha__corpo">
         <header class="ficha__topo"><div><h2>${esc(x.nome)}</h2><span class="item__sub">${esc(x.dados?.canal || ORIGEM[x.origem] || x.origem)} · chegou em ${esc(dataHora(x.criado_em))}</span>
@@ -1074,7 +1083,7 @@ function telaContatos() {
           ${acao ? `<form class="ficha__form"><h3>${titulo}</h3>${campos}<div class="ficha__linha"><button class="btn ${acao === 'perda' ? 'btn--contorno btn--perigo' : 'btn--vinho'}">${acao === 'perda' ? 'Enviar para Perdido' : 'Salvar'}</button><button type="button" class="btn btn--texto" data-cancelar>Cancelar</button></div></form>` : `
           <div class="ficha__campos">
             <label class="campo"><span>Objetivo</span><select data-campo-lead="objetivo">${opcoes(OBJETIVOS, x.objetivo)}</select></label>
-            <label class="campo"><span>Responsável</span><select data-campo-lead="responsavel">${opcoes(equipe, x.responsavel)}</select></label>
+            <label class="campo"><span>Responsável</span><select data-campo-lead="responsavel" ${admin() ? '' : 'disabled'}>${opcoes(equipe, x.responsavel)}</select></label>
             <label class="campo"><span>Termômetro</span><select data-campo-lead="termometro">${opcoes(TERMOMETRO, x.termometro)}</select></label>
             <label class="campo"><span>Etapa</span><select data-campo-lead="situacao">${opcoesEtapa(x.situacao)}</select></label>
           </div>
@@ -1147,7 +1156,8 @@ function telaContatos() {
         toast('Salvo.');
       } catch (err) { toast(err.message, 5000); if (b) b.disabled = false; }
     };
-    await recarregarEventos(); if (!acao) desenhar();
+    // Só as abas com histórico mudam: redesenhar as outras engoliria um clique dado nesse instante.
+    await recarregarEventos(); if (!acao && ['historico', 'visitas', 'propostas'].includes(aba)) desenhar();
   };
   if (S.abrirLead != null) { const x = S.leads.find((y) => String(y.id) === String(S.abrirLead)); S.abrirLead = null; if (x) abrir(x); }
   $('#novo-lead').addEventListener('click', () => {
@@ -1179,7 +1189,7 @@ function telaConfig() {
   const v = $('#vista');
   v.innerHTML = `
     <div class="topo-mobile">Vertente</div>
-    <header class="cabeca"><div><h1>Configurações</h1><p>Dados da empresa nos anúncios e marca d’água das fotos.</p></div></header>
+    <header class="cabeca"><div><h1>Configurações</h1><p>Dados da empresa nos anúncios e marca d’água das fotos.</p></div><a class="btn btn--contorno" href="#/equipe">${ico('pessoa', 18)} Equipe e acessos</a></header>
     <div class="duas-colunas">
       <section class="cartao bloco"><h2>Empresa</h2><p class="ajuda">Aparecem no site e no contato de cada anúncio dos portais.</p>
         <div class="grade">
@@ -1313,14 +1323,14 @@ async function sair() {
 
 async function abrir() {
   const v = $('#vista');
-  const sessao = await S.banco.sessao(); S.eu = sessao?.id || null;
+  const sessao = await S.banco.sessao(); S.eu = sessao?.id || null; S.papel = sessao?.papel || null;
   if (!sessao) return telaEntrar();
   document.body.classList.remove('sem-login');
   v.innerHTML = `<div class="carregando"><div class="giro"></div><p>Carregando o cadastro…</p></div>`;
   if (S.banco.modo === 'teste') $('#papel').innerHTML = '<b>Modo de teste</b><br>Os dados ficam só neste navegador.';
   else {
-    $('#papel').innerHTML = `${esc(sessao.email)}<br><button type="button" class="sair">${ico('sair', 16)} Sair</button>`;
-    $('#papel .sair').addEventListener('click', sair);
+    $('#papel').innerHTML = `${esc(sessao.email)}<br>${sessao.papel ? '<a class="sair" href="#/conta">Minha conta</a><br>' : ''}<button type="button" class="sair">${ico('sair', 16)} Sair</button>`;
+    $('#papel button.sair').addEventListener('click', sair);
   }
   if (!sessao.daEquipe) { v.innerHTML = `<div class="cartao vazio"><h2>Acesso ainda não liberado</h2><p>Seu login existe, mas falta incluir você na equipe.</p></div>`; return; }
   await Promise.all([recarregar(), recarregarLeads()]);
@@ -1328,7 +1338,9 @@ async function abrir() {
   rota();
 }
 
-const telaInicio = criarInicio({ S, $, $$, esc, ico, moeda, num, reais, toast, blobUrl, carregarLogo, emBranco, abrirImagem, paraBlob, urlNoSite, fone, zapDe, ETAPAS, LIMITE_PARADO, NEGOCIO, SEM_COMODOS, diasParado, hojeLocal, diaBr });
+const { telaInicio, abrirArte } = criarInicio({ admin, S, $, $$, esc, ico, moeda, num, reais, toast, blobUrl, carregarLogo, emBranco, abrirImagem, paraBlob, urlNoSite, fone, zapDe, ETAPAS, LIMITE_PARADO, NEGOCIO, SEM_COMODOS, diasParado, hojeLocal, diaBr });
+
+const perfis = criarEquipe({ S, $, esc, ico, toast, num, moeda, blobUrl, urlNoSite, abrirArte, sair, STATUS, NEGOCIO });
 
 async function iniciar() {
   const cfg = window.VERTENTE_CONFIG || {};
@@ -1348,7 +1360,7 @@ async function iniciar() {
 }
 // Aba aberta há muito tempo continua com o painel antigo: avisa quando sai versão nova.
 async function vigiarVersao() {
-  const ler = async () => { try { const e = await Promise.all(['app.js', 'inicio.js'].map(async (n) => { const r = await fetch('/painel/' + n, { method: 'HEAD', cache: 'no-store' }); return r.ok && r.headers.get('etag')?.replace(/^W\//, ''); })); return e.every(Boolean) ? e.join() : null; } catch (e) { return null; } };
+  const ler = async () => { try { const e = await Promise.all(['app.js', 'inicio.js', 'equipe.js'].map(async (n) => { const r = await fetch('/painel/' + n, { method: 'HEAD', cache: 'no-store' }); return r.ok && r.headers.get('etag')?.replace(/^W\//, ''); })); return e.every(Boolean) ? e.join() : null; } catch (e) { return null; } };
   const inicial = await ler(); if (!inicial) return;
   const conferir = async () => {
     if (document.hidden || $('.versao')) return;

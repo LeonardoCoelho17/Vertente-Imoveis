@@ -5,14 +5,18 @@ import { spawn, execFileSync } from 'node:child_process'; import { readFileSync,
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT || 'playwright');
 const raiz = path.resolve(import.meta.dirname, '..'); const DB = process.env.DB_ADMIN; const SHOTS = process.env.SHOTS;
 const sql = (q) => execFileSync('psql', [DB, '-v', 'ON_ERROR_STOP=1', '-qAt', '-c', q], { encoding: 'utf8' }).trim();
-for (const f of ['testes/preparo.sql', 'supabase/01-estrutura.sql', 'supabase/03-atendimentos.sql', 'supabase/04-ficha-atendimento.sql']) execFileSync('psql', [DB, '-v', 'ON_ERROR_STOP=1', '-q', '-f', path.join(raiz, f)]);
+for (const f of ['testes/preparo.sql', 'supabase/01-estrutura.sql', 'supabase/03-atendimentos.sql', 'supabase/04-ficha-atendimento.sql', 'supabase/05-perfis.sql']) execFileSync('psql', [DB, '-v', 'ON_ERROR_STOP=1', '-q', '-f', path.join(raiz, f)]);
 const segredo = 'segredo-de-teste-com-mais-de-32-caracteres!!';
 const b64 = (o) => Buffer.from(typeof o === 'string' ? o : JSON.stringify(o)).toString('base64url');
 const jwt = (c) => { const t = b64({ alg: 'HS256', typ: 'JWT' }) + '.' + b64({ exp: Math.floor(Date.now() / 1000) + 3600, ...c }); return t + '.' + crypto.createHmac('sha256', segredo).update(t).digest('base64url'); };
 const membro = sql("insert into auth.users(email) values('equipe@teste') returning id"); const intruso = sql("insert into auth.users(email) values('intruso@teste') returning id");
-sql(`insert into equipe(user_id,nome) values('${membro}','Equipe')`);
+sql(`insert into equipe(user_id,nome,papel) values('${membro}','Equipe','admin')`);
 const filhos = [spawn(process.env.POSTGREST_BIN, [], { env: { ...process.env, PGRST_DB_URI: DB.replace(/\/\/[^@]*@/, '//authenticator:x@'), PGRST_DB_SCHEMAS: 'public', PGRST_DB_ANON_ROLE: 'anon', PGRST_JWT_SECRET: segredo, PGRST_SERVER_PORT: '3999' }, stdio: 'ignore' })];
 
+// A função de verdade (supabase/functions/equipe) roda aqui, com o serviço de login imitado.
+let funcao; const senhas = new Map([['equipe@teste', 'senha'], ['intruso@teste', 'senha']]);
+globalThis.Deno = { env: { get: (k) => ({ SUPABASE_URL: 'http://localhost:3998', SUPABASE_SERVICE_ROLE_KEY: 'chave-de-servico' })[k] }, serve: (f) => { funcao = f; } };
+await import('../supabase/functions/equipe/index.js');
 const arquivos = new Map(); let hooks = 0;
 const corpo = async (q) => { const p = []; for await (const c of q) p.push(c); return Buffer.concat(p); };
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*, authorization, apikey, content-type, x-client-info, prefer, accept-profile, content-profile, x-upsert, cache-control, x-supabase-api-version', 'Access-Control-Allow-Methods': '*, PATCH, DELETE, PUT' };
@@ -21,10 +25,19 @@ const portal = http.createServer(async (q, r) => {
   const b = await corpo(q); const u = new URL(q.url, 'http://x');
   const json = (s, o) => { r.writeHead(s, { ...cors, 'Content-Type': 'application/json' }); r.end(JSON.stringify(o)); };
   if (u.pathname === '/auth/v1/token') {
-    const { email, password } = JSON.parse(b); const id = { 'equipe@teste': membro, 'intruso@teste': intruso }[email];
-    if (!id || password !== 'senha') return json(400, { error: 'invalid_grant', error_description: 'Invalid' });
+    const { email, password } = JSON.parse(b); const id = senhas.get(email) === password && sql(`select id from auth.users where email='${email}'`);
+    if (!id) return json(400, { error: 'invalid_grant', error_description: 'Invalid' });
     return json(200, { access_token: jwt({ role: 'authenticated', sub: id }), token_type: 'bearer', expires_in: 3600, refresh_token: 'r', user: { id, email, aud: 'authenticated' } });
   }
+  if (u.pathname.startsWith('/functions/v1/equipe')) { const x = await funcao(new Request('http://x/', { method: q.method, headers: q.headers, body: b })); r.writeHead(x.status, { ...cors, 'Content-Type': 'application/json' }); return r.end(await x.text()); }
+  if (u.pathname.startsWith('/auth/v1/admin/users')) {
+    if (q.headers.authorization !== 'Bearer chave-de-servico') return json(401, {}); const d = b.length ? JSON.parse(b) : {}; const id = u.pathname.split('/')[5];
+    if (q.method === 'DELETE') { sql(`delete from auth.users where id='${id}'`); return json(200, {}); }
+    if (q.method === 'PUT') { senhas.set(sql(`select email from auth.users where id='${id}'`), d.password); return json(200, {}); }
+    if (sql(`select count(*) from auth.users where email='${d.email}'`) !== '0') return json(422, { code: 'email_exists' });
+    senhas.set(d.email, d.password); return json(200, { id: sql(`insert into auth.users(email) values('${d.email}') returning id`) });
+  }
+  if (u.pathname === '/auth/v1/user' && q.method === 'PUT') { const sub = JSON.parse(Buffer.from(q.headers.authorization.split('.')[1], 'base64url')).sub; const email = sql(`select email from auth.users where id='${sub}'`); senhas.set(email, JSON.parse(b).password); return json(200, { id: sub, email, aud: 'authenticated' }); }
   if (u.pathname.startsWith('/auth/')) return json(200, {});
   if (u.pathname.startsWith('/storage/v1/object')) {
     const p = decodeURIComponent(u.pathname.replace('/storage/v1/object/', ''));
@@ -154,6 +167,42 @@ try {
   const conf = await rest('rpc/salvar_imovel', eq, { method: 'POST', body: JSON.stringify({ p_imovel: { codigo: '412651', status: 'ativo', negocio: 'venda' }, p_base: '2020-01-01' }) }); assert.match(await conf.text(), /conflito/); passou('duas pessoas editando: a segunda é avisada');
   const objs = (c, u) => sql(`begin; set local role ${c}; set local request.jwt.claims='{"sub":"${u}"}'; insert into storage.objects(bucket_id,name) values('fotos','a'); rollback`);
   objs('authenticated', membro); for (const [c, u] of [['authenticated', intruso], ['anon', intruso]]) assert.throws(() => execFileSync('psql', [DB, '-v', 'ON_ERROR_STOP=1', '-qc', `begin; set local role ${c}; set local request.jwt.claims='{"sub":"${u}"}'; insert into storage.objects(bucket_id,name) values('fotos','a')`], { stdio: 'pipe' })); passou('só a equipe envia fotos');
+  // ---------- Perfis
+  await p.goto(SITE + '/painel/#/equipe'); await p.locator('.eq__item').first().waitFor();
+  const criar = async (nome, email, papel) => { await p.fill('#eq-novo [name=nome]', nome); await p.fill('#eq-novo [name=email]', email); await p.selectOption('#eq-novo [name=papel]', papel); await p.click('#eq-novo button'); await p.locator('#janela-senha pre').waitFor(); const t = await p.innerText('#janela-senha pre'); await p.click('#janela-senha [data-fechar]'); return t.match(/provisória: (\S+)/)[1]; };
+  const s1 = await criar('Corretor Um', 'um@teste.com', 'corretor'); await criar('Segundo Admin', 'dois@teste.com', 'admin'); await p.waitForFunction(() => document.querySelectorAll('.eq__item').length === 3 && !document.querySelector('#eq-novo [value=admin]')); await foto(p, 'equipe');
+  const fn = (corpo, tok) => fetch(API + '/functions/v1/equipe', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(tok ? { Authorization: 'Bearer ' + tok } : {}) }, body: JSON.stringify(corpo) }).then(async (x) => [x.status, (await x.json()).erro]);
+  const cid = sql("select id from auth.users where email='um@teste.com'"), ck = jwt({ role: 'authenticated', sub: cid }), novo = { acao: 'criar', nome: 'Z', email: 'z@teste.com', papel: 'corretor' };
+  assert.deepEqual(await fn({ ...novo, papel: 'admin' }, eq), [400, 'limite_admin']); assert.equal(sql("select count(*) from auth.users where email='z@teste.com'"), '0');
+  assert.deepEqual(await fn({ ...novo, email: 'um@teste.com' }, eq), [400, 'email_em_uso']); assert.deepEqual(await fn(novo, ck), [403, 'sem_permissao']); assert.deepEqual(await fn(novo, tk), [403, 'sem_permissao']); assert.equal((await fn(novo))[0], 401); assert.equal((await fn(novo, 'chave-de-servico'))[0], 401);
+  assert.deepEqual(await fn({ acao: 'senha', id: membro }, eq), [403, 'sem_permissao']); assert.deepEqual(await fn({ acao: 'senha', id: cid }, ck), [403, 'sem_permissao']); passou('perfis: administrador cria corretor e segundo administrador; terceiro, corretor e estranho são recusados');
+
+  // Corretor direto no banco, sem passar pela tela
+  const cr = (t, o) => rest(t, ck, o); const ler = async (t) => (await cr(t)).json(); const mudar = (t, metodo, o) => cr(t, { method: metodo, headers: {}, body: o && JSON.stringify(o) });
+  sql("insert into imoveis(codigo,status,dados) values('RASC1','rascunho','{}'); insert into imoveis_privado(codigo,endereco) values('RASC1','{\"rua\":\"Rua Oculta\"}')");
+  const dela = sql(`update leads set responsavel='${cid}' where nome='Ana Nova' returning id`).split('\n')[0], outra = sql("select id from leads where nome='Davi' limit 1");
+  assert.deepEqual(await ler('imoveis_privado'), []); assert.deepEqual((await ler('imoveis')).map((x) => x.codigo), ['412651']); assert.deepEqual((await ler('config')).map((x) => x.chave).filter((x) => x !== 'empresa'), []);
+  const ends = JSON.stringify(await (await cr('rpc/enderecos_equipe', { method: 'POST', body: '{}' })).json()); assert.ok(ends.includes('Rua Secreta') && !/Oculta|Sigiloso|comissao/.test(ends)); assert.deepEqual(await (await cr('rpc/lista_equipe', { method: 'POST', body: '{}' })).json(), []);
+  assert.deepEqual((await ler('leads')).map((x) => String(x.id)), [dela]); assert.ok((await ler('lead_eventos')).every((x) => String(x.lead_id) === dela));
+  assert.equal((await mudar(`leads?id=eq.${dela}`, 'PATCH', { termometro: 'frio' })).status, 204); assert.ok((await mudar(`leads?id=eq.${dela}`, 'PATCH', { responsavel: membro })).status >= 400);
+  await mudar(`leads?id=eq.${outra}`, 'PATCH', { termometro: 'frio' }); assert.notEqual(sql(`select termometro from leads where id=${outra}`), 'frio'); await mudar(`leads?id=eq.${dela}`, 'DELETE'); assert.equal(sql(`select count(*) from leads where id=${dela}`), '1');
+  assert.ok((await mudar('lead_eventos', 'POST', { lead_id: Number(outra), tipo: 'followup' })).status >= 400); assert.ok((await mudar('lead_eventos', 'POST', { lead_id: Number(dela), tipo: 'followup', texto: 'x' })).ok);
+  const alheios = sql(`select count(*) from lead_eventos where autor is distinct from '${cid}'`); await mudar('lead_eventos?id=gt.0', 'DELETE'); assert.equal(sql(`select count(*) from lead_eventos where autor is distinct from '${cid}'`), alheios);
+  await mudar('imoveis?codigo=eq.412651', 'PATCH', { status: 'inativo' }); await mudar('imoveis?codigo=eq.412651', 'DELETE'); assert.equal(sql("select status from imoveis where codigo='412651'"), 'ativo');
+  assert.ok((await mudar('rpc/salvar_imovel', 'POST', { p_imovel: { codigo: 'X9', status: 'ativo', negocio: 'venda' } })).status >= 400); assert.ok((await mudar('config', 'POST', { chave: 'x', valor: {} })).status >= 400); assert.ok((await mudar(`equipe?user_id=eq.${cid}`, 'PATCH', { papel: 'admin' })).status >= 400);
+  for (const [f, a] of [['incluir_na_equipe', { p_id: intruso, p_nome: 'x', p_papel: 'corretor' }], ['mudar_corretor', { p_id: cid, p_nome: 'x', p_ativo: true }]]) assert.ok((await mudar('rpc/' + f, 'POST', a)).status >= 400);
+  assert.throws(() => execFileSync('psql', [DB, '-v', 'ON_ERROR_STOP=1', '-qc', `begin; set local role authenticated; set local request.jwt.claims='{"sub":"${cid}"}'; insert into storage.objects(bucket_id,name) values('fotos','a')`], { stdio: 'pipe' }));
+  assert.equal(sql(`begin; insert into storage.objects(bucket_id,name) values('originais','o'),('fotos','f'); set local role authenticated; set local request.jwt.claims='{"sub":"${cid}"}'; select string_agg(name, ',') from storage.objects; rollback`), 'f'); sql("delete from imoveis where codigo='RASC1'"); passou('corretor no banco: só os atendimentos dele; sem proprietário, comissão, edição, fotos originais ou configurações');
+
+  // Corretor na tela
+  const cx = await nav.newContext({ viewport: { width: 1366, height: 900 } }); const c = await cx.newPage(); c.setDefaultTimeout(15000); c.on('pageerror', (e) => erros.push('corretor: ' + e.message)); const login = async (s) => { await c.fill('[name=email]', 'um@teste.com'); await c.fill('[name=senha]', s); await c.click('#entrar button'); };
+  await c.goto(SITE + '/painel/'); await login(s1); await c.getByText('Suas vendas fechadas').waitFor(); assert.deepEqual(await c.locator('#nav a span').allInnerTexts(), ['Dashboard', 'Imóveis', 'Atendimentos']); assert.ok(!/comissão/i.test(await c.innerText('#vista'))); assert.equal(await c.locator('#d-foco').count(), 0); await foto(c, 'corretor-inicio');
+  await c.goto(SITE + '/painel/#/config'); await c.waitForURL('**/#/inicio'); await c.goto(SITE + '/painel/#/imovel/412651'); await c.getByText('Uso interno, para as visitas').waitFor(); const ficha = await c.innerText('#vista'); assert.ok(ficha.includes('Rua Secreta') && !/Sigiloso|comissão|Captado/i.test(ficha)); await foto(c, 'corretor-imovel');
+  await c.click('[data-arte]'); await c.locator('[data-baixar]:enabled').waitFor(); await c.click('#janela-arte [data-fechar]');
+  await c.goto(SITE + '/painel/#/contatos'); await c.click('#novo-lead'); await c.fill('#janela-lead [name=nome]', 'Cliente Do Corretor'); await c.fill('#janela-lead [name=telefone]', '21955554444'); await c.click('#janela-lead form .btn--vinho'); await c.getByText('Atendimento cadastrado').waitFor(); assert.equal(sql("select responsavel from leads where nome='Cliente Do Corretor'"), cid);
+  await c.goto(SITE + '/painel/#/conta'); await c.fill('[name=a]', 'senha-nova-1'); await c.fill('[name=b]', 'senha-nova-1'); await c.click('#trocar-senha button'); await c.getByText('Senha trocada').waitFor(); assert.equal(senhas.get('um@teste.com'), 'senha-nova-1');
+  await p.locator('.eq__item', { hasText: 'Corretor Um' }).locator('[data-senha]').click(); await p.locator('#janela-senha pre').waitFor(); assert.ok((await p.innerText('#janela-senha pre')).includes(senhas.get('um@teste.com')) && senhas.get('um@teste.com') !== 'senha-nova-1'); await p.click('#janela-senha [data-fechar]');
+  await p.locator('.eq__item', { hasText: 'Corretor Um' }).locator('[data-ativo]').click(); await p.getByText('Sem acesso').waitFor(); await c.reload(); await c.getByText('Acesso ainda não liberado').waitFor(); assert.deepEqual(await ler('leads'), []); await cx.close(); passou('corretor na tela: menu curto, imóvel só para consulta, atendimento próprio, senha e corte de acesso');
   sql("update imoveis set status='vendido'"); assert.match(await gerarA(), /0 imóveis no site, 0/); assert.ok(!existsSync(path.join(raiz, 'dist/imovel'))); passou('vendido sai do site e dos portais');
   assert.deepEqual(erros, []); passou('nenhum erro de página');
 } finally { await nav?.close(); filhos.forEach((f) => f.kill()); portal.close(); portal.closeAllConnections(); }
