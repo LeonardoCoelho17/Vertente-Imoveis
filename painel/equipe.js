@@ -1,4 +1,5 @@
 // Telas ligadas a perfis: equipe (administrador) e troca de senha.
+import { redesenhar, salvando, salvo, voltarBotao } from './animacoes.js';
 export function criarEquipe({ S, $, esc, ico, toast, sair }) {
   const PAPEL = { admin: 'Administrador', corretor: 'Corretor' };
   function mostrarSenha(r, titulo) {
@@ -22,7 +23,8 @@ export function criarEquipe({ S, $, esc, ico, toast, sair }) {
         <div class="c12"><button class="btn btn--vinho">Criar perfil</button></div></form></section>
       <section class="cartao bloco eq__regras"><h2>O que cada perfil faz</h2><p><b>Administrador</b> (até 2 pessoas): acesso total ao painel e à equipe.</p><p><b>Corretor</b>: consulta os imóveis liberados, com endereço, cria artes, cadastra contatos e move no quadro os atendimentos dele. Também cadastra imóvel, que fica como rascunho até um administrador liberar. Só vê proprietário e comissão dos imóveis que ele mesmo cadastrou. Não publica, não apaga imóveis e não mexe nas configurações.</p></section></div></div>
       <dialog class="janela" id="janela-senha"></dialog>`;
-    const pintar = () => {
+    const pintar = () => redesenhar($('#eq-lista'), '.eq__item', 'id', desenhar);
+    const desenhar = () => {
       $('#eq-lista').innerHTML = lista.map((x) => `<div class="eq__item" data-id="${esc(x.user_id)}"><div><b>${esc(x.nome || 'Sem nome')}</b><span>${esc(x.email)}</span></div><span class="etiqueta ${x.ativo ? 'st-ativo' : 'st-inativo'}">${x.ativo ? PAPEL[x.papel] : 'Sem acesso'}</span>
         ${x.papel === 'corretor' ? `<div class="eq__acoes">${x.ativo ? '<button type="button" class="btn btn--texto btn--pequeno" data-senha>Nova senha</button>' : ''}<button type="button" class="btn btn--texto btn--pequeno" data-ativo>${x.ativo ? 'Retirar acesso' : 'Devolver acesso'}</button></div>` : ''}</div>`).join('');
       const vaga = lista.filter((x) => x.papel === 'admin').length < 2; const s = $('#eq-novo select'), op = $('[value=admin]', s);
@@ -52,7 +54,7 @@ export function criarEquipe({ S, $, esc, ico, toast, sair }) {
     $('#conta-sair').addEventListener('click', sair);
     $('#trocar-senha').addEventListener('submit', async (e) => {
       e.preventDefault(); const f = e.target, b = $('button', f); if (f.a.value !== f.b.value) return toast('As duas senhas estão diferentes.');
-      b.disabled = true; try { await S.banco.trocarSenha(f.a.value); f.reset(); toast('Senha trocada.'); } catch (err) { toast(err.message, 5000); } finally { b.disabled = false; }
+      b.disabled = true; salvando(b); try { await S.banco.trocarSenha(f.a.value); f.reset(); toast('Senha trocada.'); salvo(b); } catch (err) { toast(err.message, 5000); voltarBotao(b); } finally { b.disabled = false; }
     });
   }
   return { telaEquipe, telaConta };

@@ -5,6 +5,7 @@ import { criarInicio } from './inicio.js';
 import { criarEquipe } from './equipe.js';
 import { criarCarteira } from './carteira.js';
 import { criarFicha } from './ficha.js';
+import { abrirTela, revelar, redesenhar, conhecer, destacarNovos, salvando as botaoSalvando, salvo as botaoSalvo, voltarBotao, trocarFoto } from './animacoes.js';
 import { IMOVEL_INICIAL, FOTOS_INICIAIS } from './imovel-inicial.js';
 
 // ---------------------------------------------------------------- utilidades
@@ -53,6 +54,8 @@ function toast(msg, ms = 3200) {
   t.textContent = msg; t.hidden = false;
   clearTimeout(toast._t); toast._t = setTimeout(() => { t.hidden = true; }, ms);
 }
+
+const avisarDepois = (msg) => setTimeout(() => toast(msg), 2000);
 
 const CONFIG_PADRAO = {
   empresa: 'Vertente Imóveis', creci: '', email: '', telefone: '', dominio: 'https://www.vertenteimoveis.com.br', contato: 'Vertente Imóveis', endereco: '', horario: '',
@@ -254,6 +257,8 @@ async function rota() {
   v.oninput = v.onclick = null;
   if (!S.carregado) return;
   if (!admin() && SO_ADMIN.includes(h)) { location.replace('#/inicio'); return; }
+  // Ficha sobre a lista e cadastro recém-salvo continuam na mesma tela.
+  abrirTela(/^#\/(novo|imovel\/)/.test(h) ? 'cadastro' : h.startsWith('#/ver/') ? '#/imoveis' : h, v);
   if (h === '#/distribuir') { marcarNav(h); return carteira.telaDistribuir(); }
   if (h === '#/clientes') { marcarNav(h); return carteira.telaClientes(); }
   if (h === '#/equipe') { marcarNav(h); return perfis.telaEquipe(); }
@@ -329,7 +334,8 @@ function telaLista() {
     ${esperando.length ? `<div class="aviso aviso--info" id="liberar" style="margin-bottom:16px">${ico('info')}<div><p><b>${esperando.length === 1 ? '1 imóvel de corretor espera' : `${esperando.length} imóveis de corretores esperam`} sua conferência.</b> Abra, revise e mude o status para Ativo.</p><p>${esperando.map((i) => `<a href="#/imovel/${encodeURIComponent(i.codigo)}">${esc(i.codigo)}, por ${esc(nomeEquipe(i.criadoPor))}</a>`).join(' · ')}</p></div></div>` : ''}
     <div id="lista"></div>`;
   const precoDe = (i) => (F.negocio === 'locacao' || i.negocio === 'locacao' ? i.precoLocacao : i.preco) || 0;
-  const pintar = () => {
+  const pintar = () => redesenhar($('#lista'), '[data-cartao], tr[data-cod]', vistaLista === 'grade' ? 'cartao' : 'cod', desenharLista);
+  const desenharLista = () => {
     const b = slug(F.busca); const faixa = F.preco === '' ? null : FAIXAS[F.negocio === 'locacao' ? 'locacao' : 'venda'][F.preco];
     const naFaixa = (i) => { const x = F.negocio === 'locacao' ? i.precoLocacao : i.negocio === 'locacao' ? null : i.preco; return x && x > faixa[0] && x <= faixa[1]; };
     const recente = (a, z) => String(z.atualizadoEm || '').localeCompare(String(a.atualizadoEm || ''));
@@ -364,6 +370,7 @@ function telaLista() {
       }).join('')}</tbody></table>`;
   };
   pintarFiltros(); pintar();
+  revelar(v, '#conta, .barra-imoveis__resumo'); conhecer('imovel', S.imoveis.keys()); destacarNovos($('#lista'), '[data-cartao]', 'cartao', 'imovel'); destacarNovos($('#lista'), 'tr[data-cod]', 'cod', 'imovel');
   $('#f-busca').addEventListener('input', (e) => { F.busca = e.target.value; pintar(); });
   $('#filtros').addEventListener('change', (e) => { const k = e.target.dataset.filtro; if (!k) return; F[k] = e.target.value; if (k === 'negocio') F.preco = ''; pintarFiltros(); $(`[data-filtro="${k}"]`).focus(); pintar(); });
   $('#filtros').addEventListener('click', (e) => { if (e.target.id !== 'limpar') return; Object.assign(F, { status: '', negocio: '', tipo: '', preco: '', quartos: '', suites: '' }); pintarFiltros(); pintar(); });
@@ -743,18 +750,25 @@ function telaForm(codigo) {
   });
 
   // Fotos
-  const pintarFotos = () => {
+  const numeroDaFoto = new WeakMap(); let ultimaFoto = 0;
+  const idFoto = (f) => { if (!numeroDaFoto.has(f)) numeroDaFoto.set(f, ++ultimaFoto); return numeroDaFoto.get(f); };
+  const progresso = (texto, passo) => `<div class="foto__progresso"><div>${passo < 3 ? '<i class="foto__giro"></i>' : ''}<span>${esc(texto)}</span><span class="foto__passos" aria-hidden="true">${[1, 2, 3].map((n) => `<b class="${n <= passo ? 'on' : ''}"></b>`).join('')}</span></div></div>`;
+  const pintarFotos = () => redesenhar($('#fotos'), '.foto', 'f', desenharFotos);
+  const desenharFotos = () => {
     const box = $('#fotos');
     box.innerHTML = d.fotos.map((f, k) => `
-      <div class="foto" data-k="${k}">
-        <div class="foto__img"><img src="${f._previa || blobUrl(f.pequena || f.marcada)}" alt="">
+      <div class="foto" data-k="${k}" data-f="${idFoto(f)}">
+        <div class="foto__img">${f._antes ? `<img class="foto__antes" src="${f._antes}" alt="">` : ''}<img ${f._antes ? 'class="foto__final"' : ''} src="${f._previa || blobUrl(f.pequena || f.marcada)}" alt="">
           ${k === 0 ? '<span class="foto__selo">CAPA</span>' : ''}${!f.marcada && !f._processando ? '<span class="foto__selo foto__selo--alerta">SEM MARCA</span>' : ''}
-          ${f._processando ? `<div class="foto__progresso">${esc(f._processando)}</div>` : ''}</div>
+          ${f._processando ? progresso(f._processando, f._processando === 'Na fila…' ? 1 : 2) : f._antes ? progresso('✓ Pronta', 3) : ''}</div>
         <div class="foto__corpo"><input type="text" value="${esc(f.legenda)}" placeholder="Legenda (ex.: piscina e jardim)" data-leg="${k}" maxlength="80" aria-label="Legenda da foto ${k + 1}">
           <div class="foto__acoes">
             <span><button type="button" class="icone" data-acao="esq" ${k === 0 ? 'disabled' : ''} aria-label="Mover para a esquerda">${ico('esq', 18)}</button><button type="button" class="icone" data-acao="dir" ${k === d.fotos.length - 1 ? 'disabled' : ''} aria-label="Mover para a direita">${ico('dir', 18)}</button><button type="button" class="icone" data-acao="capa" ${k === 0 ? 'disabled' : ''} aria-label="Usar como capa" title="Usar como capa">${ico('estrela', 18)}</button></span>
             <button type="button" class="icone" data-acao="remover" aria-label="Remover foto">${ico('lixo', 18)}</button>
           </div></div></div>`).join('');
+    d.fotos.filter((f) => f._antes).forEach((f) => trocarFoto($(`[data-f="${idFoto(f)}"]`, box), f, () => {
+      const c = $(`[data-f="${idFoto(f)}"]`, box); $$('.foto__antes, .foto__progresso', c || box.cloneNode()).forEach((x) => x.remove()); $('.foto__final', c || box.cloneNode())?.classList.remove('foto__final');
+    }));
     const semMarca = d.fotos.filter((f) => !f.marcada && !f._processando).length;
     $('#aviso-fotos').innerHTML = semMarca ? `<div class="aviso aviso--alerta" style="margin-top:14px">${ico('alerta')}<div><p>${semMarca} ${semMarca === 1 ? 'foto está' : 'fotos estão'} sem marca d’água.</p><p><button type="button" class="btn btn--contorno btn--pequeno" id="aplicar-marca" style="margin-top:6px">Aplicar marca d’água agora</button></p></div></div>` : '';
     $('#aplicar-marca')?.addEventListener('click', aplicarPendentes);
@@ -781,7 +795,7 @@ function telaForm(codigo) {
       f._processando = 'Aplicando marca e enviando…'; pintarFotos();
       try {
         Object.assign(f, await processarArquivo(file));
-        URL.revokeObjectURL(f._previa); delete f._previa;
+        f._antes = f._previa; delete f._previa; // a prévia fica por baixo até a foto final carregar
       } catch (e) {
         toast(file.name + ': ' + erroAsset(e), 5000);
         d.fotos.splice(d.fotos.indexOf(f), 1);
@@ -809,6 +823,7 @@ function telaForm(codigo) {
   });
 
   irPara(S.form.etapa);
+  if (S.acabouDeSalvar) botaoSalvo($('#salvar')); S.acabouDeSalvar = false;
 
   // Salvar. Com "seguir", é o salvamento do rascunho ao avançar de etapa.
   form.addEventListener('submit', (e) => { e.preventDefault(); salvarForm(); });
@@ -838,7 +853,7 @@ function telaForm(codigo) {
     salvar.fotos = d.fotos.filter((f) => f.original || f.marcada).map(({ original, marcada, pequena, legenda, marcaEm }) => ({ original, marcada, pequena, legenda: legenda || '', marcaEm: marcaEm || null }));
     salvar.bairro = (salvar.bairro || '').trim(); salvar.titulo = (salvar.titulo || '').trim();
     const travar = (x) => { salvando = x; $('#salvar').disabled = $('#proximo').disabled = x; form.inert = x; };
-    travar(true); $('#estado').textContent = 'Salvando…';
+    travar(true); $('#estado').textContent = 'Salvando…'; if (seguir == null) botaoSalvando($('#salvar'));
     try {
       try { await S.banco.salvarImovel(salvar, S.form.base); }
       catch (err) {
@@ -851,7 +866,7 @@ function telaForm(codigo) {
         await S.banco.salvarImovel(salvar, null, true);
       }
     } catch (err) {
-      travar(false); $('#estado').textContent = 'Não foi salvo';
+      travar(false); $('#estado').textContent = 'Não foi salvo'; voltarBotao($('#salvar'));
       return toast(err.message, 6000);
     }
     // Apagar do armazenamento as fotos removidas e as versões antigas da marca
@@ -861,7 +876,9 @@ function telaForm(codigo) {
     S.uploadsSessao.clear();
     S.irEtapa = seguir ?? S.form.etapa; S.form = null;
     await recarregar().catch(() => {});
-    if (seguir == null) toast(salvar.status === 'ativo' ? 'Imóvel salvo. Para aparecer no site, use Publicar.' : admin() ? 'Imóvel salvo.' : 'Imóvel salvo. Um administrador vai conferir e liberar.');
+    S.acabouDeSalvar = seguir == null;
+    // O aviso fica sobre o rodapé: espera o "Salvo" do botão terminar.
+    if (seguir == null) avisarDepois(salvar.status === 'ativo' ? 'Imóvel salvo. Para aparecer no site, use Publicar.' : admin() ? 'Imóvel salvo.' : 'Imóvel salvo. Um administrador vai conferir e liberar.');
     location.hash = '#/imovel/' + encodeURIComponent(salvar.codigo);
     if (existente) rota();
   }
@@ -931,6 +948,7 @@ function telaPublicar() {
         <div class="aviso aviso--info" style="margin-top:18px">${ico('info')}<div><p>Antes do primeiro envio aos portais, peça ao suporte do Canal Pro para validar o arquivo. O CEP vai no arquivo; rua e número só vão se você escolher mostrá-los.</p></div></div>
       </section>
     </div>`;
+  revelar($('#vista'), '.resumo strong');
   $('#publicar').addEventListener('click', async (e) => {
     const b = e.currentTarget; b.disabled = true;
     try {
@@ -1003,7 +1021,8 @@ function telaContatos() {
     <dialog class="janela" id="janela-lead"></dialog>`;
   $('#l-ori').value = filtroLeads.origem;
   const quadro = $('#leads'), janela = $('#janela-lead');
-  const pintar = () => {
+  const pintar = () => { redesenhar(quadro, '.kcard', 'id', desenharQuadro); conhecer('lead', S.leads.map((x) => x.id)); destacarNovos(quadro, '.kcard', 'id', 'lead'); };
+  const desenharQuadro = () => {
     const b = filtroLeads.busca.trim().toLowerCase(); const dig = b.replace(/\D/g, '');
     const l = S.leads.filter((x) => (!filtroLeads.origem || x.origem === filtroLeads.origem) &&
       (!b || x.nome.toLowerCase().includes(b) || x.imovel_codigo.toLowerCase().includes(b) || (dig.length > 2 && x.telefone.includes(dig))));
@@ -1152,7 +1171,7 @@ function telaContatos() {
       if (b.dataset.acao) { acao = b.dataset.acao; return desenhar(); }
       if (b.matches('[data-cancelar]')) { acao = null; return desenhar(); }
       if (b.dataset.ir) { b.disabled = true; return salvarCampos({ situacao: b.dataset.ir }); }
-      if (b.matches('[data-salvar-notas]')) { b.disabled = true; rascunho = rascunho.trim(); if (await salvarCampos({ anotacoes: rascunho })) toast('Anotações salvas.'); return; }
+      if (b.matches('[data-salvar-notas]')) { b.disabled = true; botaoSalvando(b); rascunho = rascunho.trim(); if (await salvarCampos({ anotacoes: rascunho })) { toast('Anotações salvas.'); botaoSalvo($('[data-salvar-notas]', janela)); } return; }
       if (b.dataset.tirar) { const c = b.dataset.tirar; const resto = codigos().filter((y) => y !== c); return salvarCampos({ imovel_codigo: resto[0] || '', outros_imoveis: resto.slice(1) }); }
       if (b.matches('[data-ev-apagar]')) {
         if (!confirm('Apagar este registro do histórico?')) return;
@@ -1176,7 +1195,7 @@ function telaContatos() {
     };
     janela.onsubmit = async (e) => {
       e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); const b = e.submitter; const texto = (f.texto || '').trim();
-      if (b) b.disabled = true;
+      if (b) { b.disabled = true; if (b.textContent === 'Salvar') botaoSalvando(b); }
       try {
         if (acao === 'editar') {
           const telefone = f.telefone.replace(/\D/g, '');
@@ -1195,7 +1214,7 @@ function telaContatos() {
           await registrar({ tipo: 'perda', canal: f.canal, texto }, { situacao: 'descartado', proximo_em: null });
         }
         toast('Salvo.');
-      } catch (err) { toast(err.message, 5000); if (b) b.disabled = false; }
+      } catch (err) { toast(err.message, 5000); if (b) { b.disabled = false; voltarBotao(b); } }
     };
     // Só as abas com histórico mudam: redesenhar as outras engoliria um clique dado nesse instante.
     await recarregarEventos(); if (!acao && ['historico', 'visitas', 'propostas'].includes(aba)) desenhar();
@@ -1301,7 +1320,7 @@ function telaConfig() {
     catch (err) { $('#m-logo-st').textContent = erroAsset(err); }
   });
   $('#salvar-config').addEventListener('click', async (e) => {
-    const b = e.currentTarget; b.disabled = true;
+    const b = e.currentTarget; b.disabled = true; botaoSalvando(b); let deu = false;
     try {
       if (c.dominio && !/^https:\/\//.test(c.dominio)) { toast('O endereço do site precisa começar com https://'); return; }
       const hook = $('#hook').value.trim();
@@ -1309,10 +1328,10 @@ function telaConfig() {
       await S.banco.salvarConfig('empresa', c);
       if (hook !== (S.publicacao.hook || '')) { const pub = { ...S.publicacao, hook }; await S.banco.salvarConfig('publicacao', pub); S.publicacao = pub; }
       S.config = clone(c); $('#estado').textContent = 'Salvo';
-      toast('Configurações salvas.');
-      mudouMarca = false; avisoRemarcar();
+      avisarDepois('Configurações salvas.');
+      mudouMarca = false; avisoRemarcar(); deu = true;
     } catch (err) { toast(err.message); }
-    finally { b.disabled = false; }
+    finally { b.disabled = false; if (deu) botaoSalvo(b); else voltarBotao(b); }
   });
 }
 async function remarcarTudo(e) {
@@ -1376,7 +1395,7 @@ async function abrir() {
   }
   if (!sessao.daEquipe) { v.innerHTML = `<div class="cartao vazio"><h2>Acesso ainda não liberado</h2><p>Seu login existe, mas falta incluir você na equipe.</p></div>`; return; }
   await Promise.all([recarregar(), recarregarLeads()]);
-  S.carregado = true;
+  S.carregado = true; conhecer('imovel', S.imoveis.keys()); conhecer('lead', S.leads.map((x) => x.id));
   rota();
 }
 
@@ -1410,7 +1429,7 @@ async function iniciar() {
 }
 // Aba aberta há muito tempo continua com o painel antigo: avisa quando sai versão nova.
 async function vigiarVersao() {
-  const ler = async () => { try { const e = await Promise.all(['app.js', 'inicio.js', 'equipe.js', 'carteira.js', 'ficha.js', 'arredores.js'].map(async (n) => { const r = await fetch('/painel/' + n, { method: 'HEAD', cache: 'no-store' }); return r.ok && r.headers.get('etag')?.replace(/^W\//, ''); })); return e.every(Boolean) ? e.join() : null; } catch (e) { return null; } };
+  const ler = async () => { try { const e = await Promise.all(['app.js', 'inicio.js', 'equipe.js', 'carteira.js', 'ficha.js', 'arredores.js', 'animacoes.js'].map(async (n) => { const r = await fetch('/painel/' + n, { method: 'HEAD', cache: 'no-store' }); return r.ok && r.headers.get('etag')?.replace(/^W\//, ''); })); return e.every(Boolean) ? e.join() : null; } catch (e) { return null; } };
   const inicial = await ler(); if (!inicial) return;
   const conferir = async () => {
     if (document.hidden || $('.versao')) return;

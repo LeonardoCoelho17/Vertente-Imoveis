@@ -1,5 +1,6 @@
 // Dashboard: agenda, negócios, dinheiro, vitrine com artes para redes sociais e resultado.
 // Só usa o que está cadastrado; quando falta dado, a tela diz o que falta.
+import { revelar } from './animacoes.js';
 export function criarInicio(ctx) {
   const { admin, semDono, S, $, $$, esc, ico, moeda, num, reais, toast, blobUrl, carregarLogo, emBranco, abrirImagem, paraBlob, urlNoSite, fone, ETAPAS, LIMITE_PARADO, NEGOCIO, SEM_COMODOS, diasParado, hojeLocal, diaBr } = ctx;
   const V = { foco: 'equipe', modo: 'mes', ref: hojeLocal().slice(0, 7), cap: 0, oculto: false };
@@ -103,6 +104,7 @@ export function criarInicio(ctx) {
       <section class="d-sec" id="d-resultado"><header><div><span class="d-sobre">Resultado · ${esc(periodo)}</span><h2>Do contato ao fechamento</h2></div>${seletor(periodo, atual)}</header>
         <div class="d-numeros">${[['recebidos', 'Atendimentos recebidos'], ['visitas', 'Visitas'], ['propostas', 'Propostas'], ['fechados', 'Fechados']].map(([k, t]) => `<div class="cartao"><span>${t}</span><strong>${agoraN[k]}</strong><small>${V.modo === 'mes' ? 'Mês anterior' : 'Ano anterior'}: ${antesN[k]}</small></div>`).join('')}</div>
         <div class="cartao d-barras"><h3>Atendimentos recebidos por mês</h3><div role="img" aria-label="${meses.map((m) => `${nomeMes(m.m)}: ${m.n}`).join('; ')}">${meses.map((m) => `<div title="${nomeMes(m.m)}: ${plural(m.n, 'atendimento', 'atendimentos')}"><b>${m.n}</b><i style="height:${Math.round(m.n / teto * 110)}px"></i><span>${nomeMes(m.m, true)}</span></div>`).join('')}</div></div></section>`;
+    revelar($('#dash'), '.d-hero__foto strong, .d-etapa strong, .d-total > strong, .d-numeros strong', '.d-barras > div');
   }
   const seletor = (periodo, atual) => `<div class="d-periodo"><button type="button" class="icone" data-mes="-1" aria-label="Período anterior">${ico('esq')}</button><b>${esc(periodo)}</b><button type="button" class="icone" data-mes="1" aria-label="Próximo período" ${atual ? 'disabled' : ''}>${ico('dir')}</button><span class="alterna">${[['mes', 'Mês'], ['ano', 'Ano']].map(([k, t]) => `<button type="button" data-modo="${k}" aria-pressed="${V.modo === k}">${t}</button>`).join('')}</span></div>`;
 

@@ -1,4 +1,5 @@
 // Abas de Atendimentos: distribuir para a equipe (administrador) e novo contato (todos).
+import { redesenhar, conhecer, destacarNovos } from './animacoes.js';
 export function criarCarteira({ admin, S, $, esc, ico, toast, quando, fone, zapDe, nomeEquipe, montarNav, opcoesImovel, agora, blobUrl, ORIGEM, ETAPAS, CANAIS }) {
   const aberto = (x) => !['concluido', 'descartado'].includes(x.situacao);
   const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
@@ -14,7 +15,8 @@ export function criarCarteira({ admin, S, $, esc, ico, toast, quando, fone, zapD
         <div><button type="button" class="dist__nome" data-lead>${esc(x.nome)}</button><span class="item__sub">${esc([x.dados?.canal || ORIGEM[x.origem], quando(x.criado_em), ETAPAS[x.situacao], x.imovel_codigo && `${x.imovel_codigo}${i ? ' · ' + i.bairro : ''}`].filter(Boolean).join(' · '))}</span></div>
         <select class="campo-linha" aria-label="Quem atende ${esc(x.nome)}"><option value="">Escolha quem atende</option>${pessoas(x.responsavel).map((e) => `<option value="${esc(e.user_id)}" ${e.user_id === x.responsavel ? 'selected' : ''}>${esc(e.nome || 'Sem nome')}${e.papel === 'admin' ? ' (administrador)' : ''}${e.ativo ? '' : ' (sem acesso)'}</option>`).join('')}</select>
         <button type="button" class="btn btn--vinho btn--pequeno" data-passar disabled>Passar</button></div>`; };
-    const pintar = () => {
+    const pintar = () => { redesenhar(v, '.dist__item', 'id', desenhar); conhecer('lead', S.leads.map((x) => x.id)); destacarNovos(v, '.dist__item', 'id', 'lead'); };
+    const desenhar = () => {
       S.ocupado = false;
       const livres = semDono(); const abertos = new Set([...v.querySelectorAll('details[open]')].map((d) => d.dataset.pessoa));
       v.innerHTML = `<div class="topo-mobile">Vertente</div>${abas('#/distribuir')}<header class="cabeca"><div><h1>Distribuir atendimentos</h1><p>Escolha quem atende e clique em Passar. O corretor passa a ver o cliente no quadro dele.</p></div></header>
@@ -46,7 +48,8 @@ export function criarCarteira({ admin, S, $, esc, ico, toast, quando, fone, zapD
         <label class="campo c12"><span>Anotações <em>(opcional)</em></span><textarea name="anotacoes" maxlength="4000" rows="3"></textarea></label>
         <div class="c12"><button class="btn btn--vinho">Adicionar contato</button></div></form></section>
       <section class="cartao bloco"><h2>${admin() ? 'Contatos da equipe' : 'Meus contatos'}</h2><input type="search" class="campo-linha" id="c-busca" placeholder="Nome ou telefone" aria-label="Buscar contato"><div id="c-lista"></div></section></div>`;
-    const pintar = () => {
+    const pintar = () => { redesenhar($('#c-lista'), '.eq__item', 'id', desenhar); conhecer('lead', S.leads.map((x) => x.id)); destacarNovos($('#c-lista'), '.eq__item', 'id', 'lead'); };
+    const desenhar = () => {
       const b = busca.trim().toLowerCase(), dig = b.replace(/\D/g, ''); const l = S.leads.filter((x) => !b || x.nome.toLowerCase().includes(b) || (dig.length > 2 && x.telefone.includes(dig)));
       $('#c-lista').innerHTML = (l.slice(0, 60).map((x) => `<div class="eq__item" data-id="${esc(x.id)}"><div><button type="button" class="dist__nome" data-lead>${esc(x.nome)}</button><span>${esc([x.dados?.canal || ORIGEM[x.origem], ETAPAS[x.situacao], admin() && (nomeEquipe(x.responsavel) || 'Sem responsável')].filter(Boolean).join(' · '))}</span></div><a href="https://wa.me/${esc(zapDe(x.telefone))}" target="_blank" rel="noopener">${esc(fone(x.telefone))}</a></div>`).join('') || '<p class="ajuda">Nenhum contato encontrado.</p>') + (l.length > 60 ? `<p class="ajuda">Mostrando 60 de ${l.length}. Use a busca.</p>` : '');
     };
