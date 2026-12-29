@@ -1,8 +1,8 @@
 // Modo de teste: guarda tudo só neste navegador (IndexedDB). Usado enquanto o banco real não existe.
 export async function criarBanco() {
   const db = await new Promise((ok, erro) => {
-    const r = indexedDB.open('vertente-teste', 1);
-    r.onupgradeneeded = () => ['imoveis', 'config', 'leads', 'fotos'].forEach((n) => r.result.createObjectStore(n));
+    const r = indexedDB.open('vertente-teste', 2);
+    r.onupgradeneeded = () => ['imoveis', 'config', 'leads', 'fotos', 'eventos'].forEach((n) => { if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n); });
     r.onsuccess = () => ok(r.result); r.onerror = () => erro(r.error);
   });
   const pedir = (loja, modo, acao) => new Promise((ok, erro) => {
@@ -21,7 +21,7 @@ export async function criarBanco() {
 
   return {
     modo: 'teste',
-    async sessao() { return { email: 'teste', daEquipe: true }; },
+    async sessao() { return { id: 'teste', email: 'teste', daEquipe: true }; },
     async entrar() {}, async sair() {},
     async carregar() {
       const nomes = await chaves('config'); const valores = await todos('config');
@@ -37,7 +37,12 @@ export async function criarBanco() {
     excluirImovel: (c) => apagar('imoveis', c),
     salvarConfig: (c, v) => gravar('config', c, v),
     async leads() { return (await todos('leads')).sort((a, z) => z.criado_em.localeCompare(a.criado_em)); },
-    async atualizarLead(id, campos) { await gravar('leads', id, { ...(await ler('leads', id)), ...campos, movido_em: new Date().toISOString() }); },
+    async equipe() { return [{ user_id: 'teste', nome: 'Pessoa de teste' }]; },
+    async eventos(lead) { return (await todos('eventos')).filter((e) => e.lead_id === lead).sort((a, z) => z.criado_em.localeCompare(a.criado_em)); },
+    async criarEvento(ev) { const id = crypto.randomUUID(); await gravar('eventos', id, { texto: '', canal: '', imovel_codigo: '', quando: null, valor: null, situacao: '', ...ev, id, autor: 'teste', criado_em: new Date().toISOString() }); },
+    async atualizarEvento(id, campos) { await gravar('eventos', id, { ...(await ler('eventos', id)), ...campos }); },
+    excluirEvento: (id) => apagar('eventos', id),
+    async atualizarLead(id, campos) { const antes = await ler('leads', id); if (campos.situacao && campos.situacao !== antes.situacao) await this.criarEvento({ lead_id: id, tipo: 'etapa', texto: `${antes.situacao}>${campos.situacao}` }); await gravar('leads', id, { ...(await ler('leads', id)), ...campos, movido_em: new Date().toISOString() }); },
     async criarLead(lead) { const em = new Date().toISOString(); const l = { ...lead, id: crypto.randomUUID(), criado_em: em, movido_em: em }; await gravar('leads', l.id, l); return l; },
     excluirLead: (id) => apagar('leads', id),
     fotos: {

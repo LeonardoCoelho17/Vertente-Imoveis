@@ -46,7 +46,7 @@ const CONFIG_PADRAO = {
 };
 
 // ---------------------------------------------------------------- estado
-const S = { banco: null, imoveis: new Map(), leads: [], publicacao: {}, config: clone(CONFIG_PADRAO), carregado: false, form: null, uploadsSessao: new Set() };
+const S = { banco: null, imoveis: new Map(), leads: [], equipe: [], publicacao: {}, config: clone(CONFIG_PADRAO), carregado: false, form: null, uploadsSessao: new Set() };
 
 // ---------------------------------------------------------------- pendências
 function pendencias(i, cfg = S.config) {
@@ -697,6 +697,17 @@ function telaPublicar() {
 // ---------------------------------------------------------------- tela: atendimentos (kanban)
 const ORIGEM = { visita: 'Pediu visita', contato: 'Fale conosco', anuncie: 'Quer anunciar', manual: 'Cadastrado pela equipe' };
 const ETAPAS = { novo: 'Novo', atendimento: 'Em contato', visita: 'Visita', proposta: 'Proposta', concluido: 'Fechado', descartado: 'Perdido' };
+const ORDEM = ['novo', 'atendimento', 'visita', 'proposta', 'concluido'];
+const OBJETIVOS = { '': 'Não informado', comprar: 'Comprar', alugar: 'Alugar', investir: 'Investir', vender: 'Vender ou anunciar' };
+const TERMOMETRO = { '': 'Não definido', frio: 'Frio', morno: 'Morno', quente: 'Quente' };
+const MOTIVOS = ['Parou de responder', 'Comprou ou alugou com outro', 'Preço', 'Desistiu', 'Não achou o que queria', 'Outro'];
+const SIT_VISITA = { agendada: 'Agendada', realizada: 'Realizada', cancelada: 'Cancelada' };
+const SIT_PROPOSTA = { enviada: 'Enviada', aceita: 'Aceita', recusada: 'Recusada' };
+const hojeLocal = () => new Date().toLocaleDateString('sv-SE');
+const diaBr = (d) => d.slice(0, 10).split('-').reverse().join('/');
+const dataHora = (iso) => new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+const opcoes = (mapa, atual) => Object.entries(mapa).map(([k, r]) => `<option value="${esc(k)}" ${k === (atual || '') ? 'selected' : ''}>${esc(r)}</option>`).join('');
+const nomeEquipe = (id) => S.equipe.find((e) => e.user_id === id)?.nome || '';
 const CANAIS = ['WhatsApp', 'Ligação', 'Portal (ZAP, VivaReal, OLX)', 'Instagram', 'Indicação', 'Placa', 'Outro'];
 const ROTULOS = { canal: 'Chegou por', modo: 'Visita', data: 'Data preferida', periodo: 'Período', assunto: 'Assunto', mensagem: 'Mensagem', preferencia: 'Prefere contato por', finalidade: 'Deseja', tipo: 'Tipo', bairro: 'Bairro', area: 'Área (m²)', quartos: 'Quartos', suites: 'Suítes', vagas: 'Vagas', valor: 'Valor pretendido', descricao: 'Descrição' };
 // Dias sem movimentação até o cartão ganhar alerta. Fechado e Perdido não têm alerta.
@@ -711,13 +722,17 @@ const opcoesImovel = (atual) => `<option value="">Nenhum</option>${atual && !S.i
 
 function cartaoLead(x) {
   const i = S.imoveis.get(x.imovel_codigo); const capa = i?.fotos?.[0];
-  const preco = i && (i.preco || i.precoLocacao); const d = diasParado(x); const parado = d >= LIMITE_PARADO[x.situacao];
+  const preco = i && (i.preco || i.precoLocacao); const d = diasParado(x); const aberto = x.situacao in LIMITE_PARADO; const hoje = hojeLocal();
+  // Com próximo passo marcado, vale a data dele; sem data, vale o tempo parado.
+  const passo = aberto && x.proximo_em; const parado = passo ? passo <= hoje : d >= LIMITE_PARADO[x.situacao];
+  const alerta = !passo ? `${d === 1 ? '1 dia' : `${d} dias`} sem movimentação` : passo === hoje ? 'Próximo passo hoje' : `Atrasado desde ${diaBr(passo)}`;
   return `<article class="cartao kcard ${parado ? 'kcard--parado' : ''}" draggable="true" data-id="${esc(x.id)}">
     <button type="button" class="kcard__nome" data-abrir>${esc(x.nome)}</button>
     <span class="item__sub">${esc(x.dados?.canal || ORIGEM[x.origem] || x.origem)} · ${esc(quando(x.criado_em))}</span>
+    ${x.termometro || nomeEquipe(x.responsavel) ? `<div class="kcard__tags">${x.termometro ? `<span class="termo termo--${esc(x.termometro)}">${TERMOMETRO[x.termometro]}</span>` : ''}${nomeEquipe(x.responsavel) ? `<span>${esc(nomeEquipe(x.responsavel))}</span>` : ''}</div>` : ''}
     ${x.imovel_codigo ? `<div class="kcard__imovel">${capa ? `<img src="${blobUrl(capa.pequena || capa.marcada)}" alt="" draggable="false" loading="lazy">` : ''}<div><b>${esc(i?.titulo || 'Imóvel ' + x.imovel_codigo)}</b><span>${esc(x.imovel_codigo)}${preco ? ' · ' + moeda(preco) : ''}</span></div></div>` : ''}
     ${x.anotacoes ? `<p class="kcard__nota">${esc(x.anotacoes)}</p>` : ''}
-    ${parado ? `<p class="kcard__alerta">${ico('alerta', 15)} ${d === 1 ? '1 dia' : `${d} dias`} sem movimentação</p>` : ''}
+    ${parado ? `<p class="kcard__alerta">${ico('alerta', 15)} ${alerta}</p>` : passo ? `<p class="kcard__passo">Próximo passo: ${diaBr(passo)}</p>` : ''}
     <div class="kcard__pe"><a href="https://wa.me/${esc(zapDe(x.telefone))}" target="_blank" rel="noopener" draggable="false">${esc(fone(x.telefone))}</a>
       <select data-mover aria-label="Etapa de ${esc(x.nome)}">${opcoesEtapa(x.situacao)}</select></div>
   </article>`;
@@ -784,30 +799,152 @@ function telaContatos() {
   const fechar = () => { if (!sujo || confirm('Sair sem salvar?')) { sujo = false; janela.close(); } };
   janela.addEventListener('cancel', (e) => { e.preventDefault(); fechar(); });
   janela.addEventListener('close', () => { S.ocupado = false; });
-  janela.addEventListener('input', () => { sujo = true; });
+  janela.addEventListener('input', (e) => { if (!e.target.matches('.ficha [data-campo-lead], .ficha [data-por-imovel], .ficha [data-ev-sit]')) sujo = true; });
   const mostrar = (html) => {
+    janela.className = 'janela'; janela.onclick = janela.onchange = janela.oninput = janela.onsubmit = null;
     janela.innerHTML = html; sujo = false; S.ocupado = true; janela.showModal();
     $('[data-fechar]', janela).addEventListener('click', fechar);
   };
-  const abrir = (x) => {
-    mostrar(`<form class="janela__corpo"><header><div><h2>${esc(x.nome)}</h2><span class="item__sub">${esc(ORIGEM[x.origem] || x.origem)} · ${esc(new Date(x.criado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }))}</span></div><button type="button" class="btn btn--texto btn--pequeno" data-fechar>Fechar</button></header>
-      <dl class="lead__dados">
-        <div><dt>Telefone</dt><dd><a href="tel:+${esc(zapDe(x.telefone))}">${esc(fone(x.telefone))}</a></dd></div>
-        ${x.email ? `<div><dt>E-mail</dt><dd><a href="mailto:${esc(x.email)}">${esc(x.email)}</a></dd></div>` : ''}
-        ${Object.entries(ROTULOS).filter(([k]) => x.dados?.[k]).map(([k, r]) => `<div><dt>${r}</dt><dd>${esc(valorLead(k, String(x.dados[k])))}</dd></div>`).join('')}
-      </dl>
-      <label class="campo"><span>Etapa</span><select name="situacao">${opcoesEtapa(x.situacao)}</select></label>
-      <label class="campo"><span>Imóvel de interesse</span><select name="imovel_codigo">${opcoesImovel(x.imovel_codigo)}</select></label>
-      <label class="campo"><span>Anotações da equipe</span><textarea name="anotacoes" maxlength="4000" rows="5">${esc(x.anotacoes)}</textarea></label>
-      <footer><button type="button" class="btn btn--texto btn--perigo btn--pequeno" data-apagar>Apagar</button><a class="btn btn--contorno" href="https://wa.me/${esc(zapDe(x.telefone))}" target="_blank" rel="noopener">WhatsApp</a><button class="btn btn--vinho">Salvar</button></footer></form>`);
-    $('form', janela).addEventListener('submit', async (e) => {
-      e.preventDefault(); const f = new FormData(e.target); const b = e.submitter; if (b) b.disabled = true;
-      if (await gravar(x, { situacao: f.get('situacao'), imovel_codigo: f.get('imovel_codigo'), anotacoes: f.get('anotacoes').trim() })) { sujo = false; janela.close(); toast('Salvo.'); } else if (b) b.disabled = false;
-    });
-    $('[data-apagar]', janela).addEventListener('click', async () => {
-      if (!confirm(`Apagar o atendimento de ${x.nome}? Isso não pode ser desfeito.`)) return;
-      try { await S.banco.excluirLead(x.id); S.leads = S.leads.filter((y) => y !== x); montarNav(); pintar(); sujo = false; janela.close(); } catch (err) { toast(err.message); }
-    });
+  const abrir = async (x) => {
+    let aba = 'info', acao = null, eventos = null, rascunho = x.anotacoes;
+    const id = x.id;
+    const recarregarEventos = async () => { try { eventos = await S.banco.eventos(id); } catch (e) { eventos = eventos || []; toast(e.message); } };
+    const codigos = () => [x.imovel_codigo, ...(x.outros_imoveis || [])].filter(Boolean);
+    const salvarCampos = async (campos) => { const deu = await gravar(x, campos); if (deu && campos.situacao) await recarregarEventos(); desenhar(); return deu; };
+    const registrar = async (ev, campos) => {
+      await S.banco.criarEvento({ lead_id: id, ...ev }); x.movido_em = agora();
+      if (Object.keys(campos).length) await gravar(x, campos); else pintar();
+      acao = null; await recarregarEventos(); desenhar();
+    };
+    // Só avança a etapa; nunca puxa para trás um atendimento mais adiantado.
+    const avancarPara = (etapa) => ORDEM.indexOf(x.situacao) < ORDEM.indexOf(etapa) ? { situacao: etapa } : {};
+    const seletorImovel = () => `<label class="campo"><span>Imóvel</span><select name="imovel_codigo">${opcoesImovel(x.imovel_codigo)}</select></label>`;
+    const FORMS = {
+      followup: () => ['Registrar follow-up', `<label class="campo"><span>Como foi o contato</span><select name="canal">${['WhatsApp', 'Ligação', 'E-mail', 'Presencial'].map((c) => `<option>${c}</option>`).join('')}</select></label>
+        <label class="campo"><span>O que foi conversado</span><textarea name="texto" required maxlength="4000" rows="4"></textarea></label>
+        <label class="campo"><span>Próximo contato <em>(opcional)</em></span><input type="date" name="proximo" min="${hojeLocal()}"></label>`],
+      visita: () => ['Agendar visita', `<label class="campo"><span>Data e hora</span><input type="datetime-local" name="quando" required></label>${seletorImovel()}
+        <label class="campo"><span>Formato</span><select name="canal"><option>Presencial</option><option>Por vídeo</option></select></label>
+        <label class="campo"><span>Observações <em>(opcional)</em></span><textarea name="texto" maxlength="4000" rows="3"></textarea></label>`],
+      proposta: () => ['Registrar proposta', `<label class="campo"><span>Valor da proposta (R$)</span><input name="valor" inputmode="decimal" required placeholder="Ex.: 2.100.000" autocomplete="off"></label>${seletorImovel()}
+        <label class="campo"><span>Condições <em>(opcional)</em></span><textarea name="texto" maxlength="4000" rows="4" placeholder="Entrada, financiamento, permuta, prazo de resposta…"></textarea></label>`],
+      perda: () => ['Enviar para Perdido', `<label class="campo"><span>Motivo</span><select name="canal">${MOTIVOS.map((m) => `<option>${m}</option>`).join('')}</select></label>
+        <label class="campo"><span>Observações <em>(opcional)</em></span><textarea name="texto" maxlength="4000" rows="3"></textarea></label>`],
+      editar: () => ['Editar cliente', `<label class="campo"><span>Nome</span><input name="nome" required maxlength="120" value="${esc(x.nome)}"></label>
+        <label class="campo"><span>WhatsApp ou telefone, com DDD</span><input name="telefone" type="tel" required value="${esc(fone(x.telefone))}"></label>
+        <label class="campo"><span>E-mail</span><input name="email" type="email" maxlength="160" value="${esc(x.email)}"></label>`]
+    };
+    const linhaEvento = (e) => {
+      const [de, para] = e.tipo === 'etapa' ? e.texto.split('>') : [];
+      const sits = e.tipo === 'visita' ? SIT_VISITA : e.tipo === 'proposta' ? SIT_PROPOSTA : null;
+      const titulo = { etapa: `${ETAPAS[de] || de} → ${ETAPAS[para] || para}`, followup: `Follow-up · ${e.canal}`, visita: `Visita · ${e.quando ? dataHora(e.quando) : ''} · ${e.canal}`, proposta: `Proposta · ${moeda(e.valor)}`, perda: `Perdido · ${e.canal}` }[e.tipo];
+      return `<li class="evento evento--${esc(e.tipo)}" data-ev="${esc(e.id)}"><div><b>${esc(titulo)}</b>${e.imovel_codigo ? `<span class="item__sub">Imóvel ${esc(e.imovel_codigo)}</span>` : ''}${e.tipo !== 'etapa' && e.texto ? `<p>${esc(e.texto)}</p>` : ''}
+        <span class="item__sub">${esc([nomeEquipe(e.autor), dataHora(e.criado_em)].filter(Boolean).join(' · '))}</span></div>
+        <div class="evento__acoes">${sits ? `<select data-ev-sit aria-label="Situação">${opcoes(sits, e.situacao)}</select>` : ''}${e.tipo !== 'etapa' ? `<button type="button" class="icone" data-ev-apagar aria-label="Apagar registro">${ico('lixo', 17)}</button>` : ''}</div></li>`;
+    };
+    const listaEventos = (l, vazio) => eventos === null ? '<p class="item__sub">Carregando…</p>' : l.length ? `<ol class="eventos">${l.map(linhaEvento).join('')}</ol>` : `<p class="coluna__vazia">${vazio}</p>`;
+    const ABAS = {
+      info: ['Informações', () => {
+        const l = Object.entries(ROTULOS).filter(([k]) => x.dados?.[k]);
+        return `${l.length ? `<dl class="lead__dados">${l.map(([k, r]) => `<div><dt>${r}</dt><dd>${esc(valorLead(k, String(x.dados[k])))}</dd></div>`).join('')}</dl>` : ''}
+          <label class="campo"><span>Próximo passo em</span><input type="date" data-campo-lead="proximo_em" value="${esc(x.proximo_em || '')}"></label>
+          <label class="campo"><span>Anotações da equipe</span><textarea data-notas maxlength="4000" rows="6">${esc(rascunho)}</textarea></label>
+          <div class="ficha__linha"><button type="button" class="btn btn--vinho btn--pequeno" data-salvar-notas>Salvar anotações</button><button type="button" class="btn btn--texto btn--perigo btn--pequeno" data-apagar>Apagar atendimento</button></div>`;
+      }],
+      imoveis: ['Imóveis', () => `${codigos().map((c, k) => { const i = S.imoveis.get(c); const f = i?.fotos?.[0]; const v = i && (i.preco || i.precoLocacao);
+        return `<div class="ficha__imovel">${f ? `<img src="${blobUrl(f.pequena || f.marcada)}" alt="">` : ''}<div><b>${esc(i?.titulo || 'Imóvel fora do cadastro')}</b><span class="item__sub">${esc([c, i?.bairro, v ? moeda(v) : ''].filter(Boolean).join(' · '))}${k === 0 && x.imovel_codigo ? ' · principal' : ''}</span>${i ? `<a href="#/imovel/${encodeURIComponent(c)}">Abrir cadastro</a>` : ''}</div><button type="button" class="icone" data-tirar="${esc(c)}" aria-label="Tirar imóvel ${esc(c)}">${ico('lixo', 17)}</button></div>`; }).join('') || '<p class="coluna__vazia">Nenhum imóvel ligado a este atendimento</p>'}
+        <label class="campo"><span>Adicionar imóvel de interesse</span><select data-por-imovel><option value="">Escolha…</option>${[...S.imoveis.values()].filter((i) => !codigos().includes(i.codigo)).map((i) => `<option value="${esc(i.codigo)}">${esc(i.codigo)} · ${esc(i.titulo || 'Sem título')}</option>`).join('')}</select></label>`],
+      historico: ['Histórico', () => listaEventos(eventos || [], 'Nada registrado ainda')],
+      visitas: ['Visitas', () => listaEventos((eventos || []).filter((e) => e.tipo === 'visita'), 'Nenhuma visita agendada')],
+      propostas: ['Propostas', () => listaEventos((eventos || []).filter((e) => e.tipo === 'proposta'), 'Nenhuma proposta registrada')]
+    };
+    const desenhar = () => {
+      if (!janela.open) return;
+      const k = ORDEM.indexOf(x.situacao); const antes = ORDEM[k - 1], depois = ORDEM[k + 1]; const rola = $('.ficha__meio', janela)?.scrollTop || 0;
+      const equipe = Object.fromEntries([['', 'Ninguém'], ...S.equipe.map((e) => [e.user_id, e.nome || 'Sem nome'])]);
+      const [titulo, campos] = acao ? FORMS[acao]() : [];
+      janela.innerHTML = `<div class="ficha__corpo">
+        <header class="ficha__topo"><div><h2>${esc(x.nome)}</h2><span class="item__sub">${esc(x.dados?.canal || ORIGEM[x.origem] || x.origem)} · chegou em ${esc(dataHora(x.criado_em))}</span>
+          <p class="ficha__contato"><a href="tel:+${esc(zapDe(x.telefone))}">${esc(fone(x.telefone))}</a>${x.email ? `<a href="mailto:${esc(x.email)}">${esc(x.email)}</a>` : ''}</p></div>
+          <div class="ficha__acoes"><a class="btn btn--contorno btn--pequeno" href="https://wa.me/${esc(zapDe(x.telefone))}" target="_blank" rel="noopener">WhatsApp</a><button type="button" class="btn btn--contorno btn--pequeno" data-acao="editar">Editar cliente</button><button type="button" class="btn btn--texto btn--pequeno" data-fechar>Fechar</button></div></header>
+        <div class="ficha__meio">
+          ${acao ? `<form class="ficha__form"><h3>${titulo}</h3>${campos}<div class="ficha__linha"><button class="btn ${acao === 'perda' ? 'btn--contorno btn--perigo' : 'btn--vinho'}">${acao === 'perda' ? 'Enviar para Perdido' : 'Salvar'}</button><button type="button" class="btn btn--texto" data-cancelar>Cancelar</button></div></form>` : `
+          <div class="ficha__campos">
+            <label class="campo"><span>Objetivo</span><select data-campo-lead="objetivo">${opcoes(OBJETIVOS, x.objetivo)}</select></label>
+            <label class="campo"><span>Responsável</span><select data-campo-lead="responsavel">${opcoes(equipe, x.responsavel)}</select></label>
+            <label class="campo"><span>Termômetro</span><select data-campo-lead="termometro">${opcoes(TERMOMETRO, x.termometro)}</select></label>
+            <label class="campo"><span>Etapa</span><select data-campo-lead="situacao">${opcoesEtapa(x.situacao)}</select></label>
+          </div>
+          <div class="abas" role="tablist">${Object.entries(ABAS).map(([a, [r]]) => `<button type="button" role="tab" aria-selected="${a === aba}" data-aba="${a}">${r}</button>`).join('')}</div>
+          <div class="ficha__aba" role="tabpanel">${ABAS[aba][1]()}</div>`}
+        </div>
+        ${acao ? '' : `<footer class="ficha__pe">
+          <button type="button" class="btn btn--contorno" data-ir="${antes || ''}" ${antes ? '' : 'disabled'}>← ${antes ? ETAPAS[antes] : 'Voltar'}</button>
+          <button type="button" class="btn btn--contorno" data-acao="followup">Registrar follow-up</button>
+          ${x.situacao === 'descartado' ? '<button type="button" class="btn btn--contorno" data-ir="atendimento">Reabrir</button>' : `<button type="button" class="btn btn--contorno" data-ir="${depois || ''}" ${depois ? '' : 'disabled'}>${depois ? ETAPAS[depois] : 'Avançar'} →</button>`}
+          <button type="button" class="btn btn--contorno btn--perigo" data-acao="perda" ${x.situacao === 'descartado' ? 'disabled' : ''}>Enviar para Perdido</button>
+          <button type="button" class="btn btn--contorno" data-acao="visita">Agendar visita</button>
+          <button type="button" class="btn btn--vinho" data-acao="proposta">Registrar proposta</button></footer>`}</div>`;
+      $('.ficha__meio', janela).scrollTop = acao ? 0 : rola;
+      sujo = rascunho !== x.anotacoes;
+      if (acao) $('.ficha__form input, .ficha__form select, .ficha__form textarea', janela)?.focus();
+    };
+    janela.className = 'janela ficha'; janela.innerHTML = ''; S.ocupado = true; janela.showModal(); desenhar();
+
+    janela.onclick = async (e) => {
+      const b = e.target.closest('button, a'); if (!b) return;
+      if (b.matches('[data-fechar]')) return fechar();
+      if (b.matches('a[href^="#/"]')) { e.preventDefault(); if (sujo && !confirm('Sair sem salvar?')) return; sujo = false; janela.close(); location.hash = b.getAttribute('href'); return; }
+      if (b.dataset.aba) { aba = b.dataset.aba; return desenhar(); }
+      if (b.dataset.acao) { acao = b.dataset.acao; return desenhar(); }
+      if (b.matches('[data-cancelar]')) { acao = null; return desenhar(); }
+      if (b.dataset.ir) { b.disabled = true; return salvarCampos({ situacao: b.dataset.ir }); }
+      if (b.matches('[data-salvar-notas]')) { b.disabled = true; rascunho = rascunho.trim(); if (await salvarCampos({ anotacoes: rascunho })) toast('Anotações salvas.'); return; }
+      if (b.dataset.tirar) { const c = b.dataset.tirar; const resto = codigos().filter((y) => y !== c); return salvarCampos({ imovel_codigo: resto[0] || '', outros_imoveis: resto.slice(1) }); }
+      if (b.matches('[data-ev-apagar]')) {
+        if (!confirm('Apagar este registro do histórico?')) return;
+        try { await S.banco.excluirEvento(eventos.find((y) => String(y.id) === b.closest('[data-ev]').dataset.ev).id); await recarregarEventos(); desenhar(); } catch (err) { toast(err.message); }
+        return;
+      }
+      if (b.matches('[data-apagar]')) {
+        if (!confirm(`Apagar o atendimento de ${x.nome} e todo o histórico? Isso não pode ser desfeito.`)) return;
+        try { await S.banco.excluirLead(id); S.leads = S.leads.filter((y) => y !== x); montarNav(); pintar(); sujo = false; janela.close(); } catch (err) { toast(err.message); }
+      }
+    };
+    janela.oninput = (e) => { if (e.target.matches('[data-notas]')) { rascunho = e.target.value; sujo = rascunho !== x.anotacoes; } };
+    janela.onchange = async (e) => {
+      const el = e.target;
+      if (el.dataset.campoLead) { const c = el.dataset.campoLead; const v = el.value || (['responsavel', 'proximo_em'].includes(c) ? null : ''); if (await salvarCampos({ [c]: v })) toast('Salvo.'); }
+      else if (el.matches('[data-por-imovel]') && el.value) await salvarCampos(x.imovel_codigo ? { outros_imoveis: [...(x.outros_imoveis || []), el.value] } : { imovel_codigo: el.value });
+      else if (el.matches('[data-ev-sit]')) {
+        const ev = eventos.find((y) => String(y.id) === el.closest('[data-ev]').dataset.ev);
+        try { await S.banco.atualizarEvento(ev.id, { situacao: el.value }); ev.situacao = el.value; toast('Salvo.'); } catch (err) { toast(err.message); desenhar(); }
+      }
+    };
+    janela.onsubmit = async (e) => {
+      e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); const b = e.submitter; const texto = (f.texto || '').trim();
+      if (b) b.disabled = true;
+      try {
+        if (acao === 'editar') {
+          const telefone = f.telefone.replace(/\D/g, '');
+          if (!f.nome.trim() || telefone.length < 10 || telefone.length > 13) throw new Error('Confira o nome e o telefone com DDD.');
+          acao = null; if (!await salvarCampos({ nome: f.nome.trim(), telefone, email: f.email.trim() })) return;
+        } else if (acao === 'followup') {
+          if (!texto) throw new Error('Escreva o que foi conversado.');
+          await registrar({ tipo: 'followup', canal: f.canal, texto }, { proximo_em: f.proximo || null, ...avancarPara('atendimento') });
+        } else if (acao === 'visita') {
+          await registrar({ tipo: 'visita', canal: f.canal, texto, imovel_codigo: f.imovel_codigo, quando: new Date(f.quando).toISOString(), situacao: 'agendada' }, { proximo_em: f.quando.slice(0, 10), ...avancarPara('visita') });
+        } else if (acao === 'proposta') {
+          const valor = numOuNulo(/^\d{1,3}(\.\d{3})+$/.test(f.valor.trim()) ? f.valor.replace(/\./g, '') : f.valor.replace(/R\$|\s/g, ''));
+          if (!valor || valor <= 0) throw new Error('Confira o valor da proposta.');
+          await registrar({ tipo: 'proposta', texto, imovel_codigo: f.imovel_codigo, valor, situacao: 'enviada' }, avancarPara('proposta'));
+        } else if (acao === 'perda') {
+          await registrar({ tipo: 'perda', canal: f.canal, texto }, { situacao: 'descartado', proximo_em: null });
+        }
+        toast('Salvo.');
+      } catch (err) { toast(err.message, 5000); if (b) b.disabled = false; }
+    };
+    await recarregarEventos(); if (!acao) desenhar();
   };
   $('#novo-lead').addEventListener('click', () => {
     mostrar(`<form class="janela__corpo"><header><h2>Novo atendimento</h2><button type="button" class="btn btn--texto btn--pequeno" data-fechar>Fechar</button></header>
@@ -943,7 +1080,7 @@ async function remarcarTudo(e) {
 }
 
 // ---------------------------------------------------------------- início
-async function recarregarLeads() { S.leads = await S.banco.leads(); montarNav(); }
+async function recarregarLeads() { [S.leads, S.equipe] = await Promise.all([S.banco.leads(), S.banco.equipe()]); montarNav(); }
 async function recarregar() {
   const { imoveis, config } = await S.banco.carregar();
   S.imoveis = new Map(imoveis.map((i) => [i.codigo, i]));

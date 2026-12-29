@@ -31,7 +31,7 @@ export async function criarBanco({ url, chave }) {
       const { data } = await sb.auth.getSession();
       if (!data.session) return null;
       const daEquipe = ok(await sb.rpc('e_da_equipe'));
-      return { email: data.session.user.email, daEquipe };
+      return { id: data.session.user.id, email: data.session.user.email, daEquipe };
     },
     async entrar(email, senha) {
       const { error } = await sb.auth.signInWithPassword({ email, password: senha });
@@ -55,6 +55,11 @@ export async function criarBanco({ url, chave }) {
     async leads() { return ok(await sb.from('leads').select('*').order('criado_em', { ascending: false }).limit(500)); },
     async atualizarLead(id, campos) { ok(await sb.from('leads').update(campos).eq('id', id)); },
     async criarLead(lead) { return ok(await sb.from('leads').insert(lead).select().single()); },
+    async equipe() { return ok(await sb.from('equipe').select('user_id,nome').order('nome')); },
+    async eventos(lead) { return ok(await sb.from('lead_eventos').select('*').eq('lead_id', lead).order('criado_em', { ascending: false }).order('id', { ascending: false }).limit(300)); },
+    async criarEvento(ev) { ok(await sb.from('lead_eventos').insert(ev)); },
+    async atualizarEvento(id, campos) { ok(await sb.from('lead_eventos').update(campos).eq('id', id)); },
+    async excluirEvento(id) { ok(await sb.from('lead_eventos').delete().eq('id', id)); },
     async excluirLead(id) { ok(await sb.from('leads').delete().eq('id', id)); },
 
     fotos: {
