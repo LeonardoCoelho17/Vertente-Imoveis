@@ -211,12 +211,20 @@ const ROTAS = [
 // O banco já recusa o que o corretor não pode; aqui é só para não mostrar o que não funcionaria.
 const admin = () => S.papel === 'admin';
 const SO_ADMIN = ['#/novo', '#/publicar', '#/equipe', '#/config'];
+let menuImoveis = false;
 function montarNav() {
   const novos = S.leads.filter((l) => l.situacao === 'novo').length;
   const atual = $('#nav [aria-current]')?.getAttribute('href');
-  $('#nav').innerHTML = ROTAS.filter(([h]) => admin() || !SO_ADMIN.includes(h)).map(([h, t, i]) => `<a href="${h}">${ico(i)}<span>${t}</span>${h === '#/contatos' && novos ? `<b class="nav__novos" aria-label="${novos} novos">${novos}</b>` : ''}</a>`).join('');
+  const item = ([h, t, i]) => `<a href="${h}">${ico(i)}<span>${t}</span>${h === '#/contatos' && novos ? `<b class="nav__novos" aria-label="${novos} novos">${novos}</b>` : ''}</a>`;
+  // Imóveis abre o submenu ali mesmo. No celular (barra de baixo) continua sendo um toque direto para a lista.
+  const grupo = () => `<div class="nav__grupo"><button type="button" aria-controls="nav-imoveis">${ico('casa')}<span>Imóveis</span>${ico('dir', 16)}</button>
+    <div class="nav__sub" id="nav-imoveis"><a href="#/imoveis">${ico('casa')}<span class="nav__pc">Todos os imóveis</span><span class="nav__cel">Imóveis</span></a><a href="#/novo"><span>Novo imóvel</span></a></div></div>`;
+  $('#nav').innerHTML = ROTAS.filter(([h]) => admin() || !SO_ADMIN.includes(h)).filter(([h]) => h !== '#/novo').map((r) => r[0] === '#/imoveis' && admin() ? grupo() : item(r)).join('');
+  $('.nav__grupo > button')?.addEventListener('click', () => { menuImoveis = !menuImoveis; abrirMenu(); });
+  abrirMenu();
   if (atual) marcarNav(atual);
 }
+function abrirMenu() { const g = $('.nav__grupo'); if (!g) return; g.classList.toggle('aberto', menuImoveis); $('button', g).setAttribute('aria-expanded', menuImoveis); }
 function marcarNav(h) { $$('#nav a').forEach((a) => { if (a.getAttribute('href') === h) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }); }
 
 async function rota() {
@@ -227,6 +235,7 @@ async function rota() {
   }
   if (!h.startsWith('#/imovel/') && h !== '#/novo') S.form = null;
   S.ocupado = false; document.body.classList.remove('cadastro');
+  if (/^#\/(imoveis|novo|imovel\/)/.test(h)) { menuImoveis = true; abrirMenu(); }
   const v = $('#vista');
   v.oninput = v.onclick = null;
   if (!S.carregado) return;

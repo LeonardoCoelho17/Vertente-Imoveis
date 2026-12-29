@@ -2,7 +2,7 @@
 export function criarEquipe({ S, $, esc, ico, toast, num, moeda, blobUrl, urlNoSite, abrirArte, sair, STATUS, NEGOCIO }) {
   const PAPEL = { admin: 'Administrador', corretor: 'Corretor' };
   function mostrarSenha(r, titulo) {
-    const j = $('#janela-senha'); const texto = `Painel Vertente: ${location.origin}/painel/\nE-mail: ${r.email}\nSenha provisória: ${r.senha}\nDepois de entrar, troque a senha em "Minha conta".`;
+    const j = $('#janela-senha'); const texto = `Painel Vertente: ${location.origin}/painel/\nE-mail: ${r.email}\nSenha: ${r.senha}\nPara trocar a senha, use "Minha conta".`;
     j.innerHTML = `<div class="eq__janela"><h2>${titulo}</h2><p>Copie e entregue só para essa pessoa. A senha não aparece de novo.</p><pre>${esc(texto)}</pre><div class="ficha__linha"><button type="button" class="btn btn--vinho" data-copiar>Copiar</button><button type="button" class="btn btn--texto" data-fechar>Fechar</button></div></div>`;
     j.onclick = async (e) => {
       if (e.target.closest('[data-fechar]')) j.close();
@@ -17,6 +17,7 @@ export function criarEquipe({ S, $, esc, ico, toast, num, moeda, blobUrl, urlNoS
       <div><section class="cartao bloco"><h2>Novo perfil</h2><form id="eq-novo" class="grade">
         <label class="campo c12"><span>Nome</span><input name="nome" maxlength="80" required></label>
         <label class="campo c12"><span>E-mail</span><input type="email" name="email" autocomplete="off" required></label>
+        <label class="campo c12"><span>Senha</span><input name="senha" minlength="8" maxlength="72" autocomplete="off" autocapitalize="none" spellcheck="false" required><small>Pelo menos 8 caracteres. A pessoa pode trocar depois.</small></label>
         <label class="campo c12"><span>Perfil</span><select name="papel"><option value="corretor">Corretor</option></select></label>
         <div class="c12"><button class="btn btn--vinho">Criar perfil</button></div></form></section>
       <section class="cartao bloco eq__regras"><h2>O que cada perfil faz</h2><p><b>Administrador</b> (até 2 pessoas): acesso total ao painel e à equipe.</p><p><b>Corretor</b>: consulta os imóveis liberados, com endereço, cria artes e cuida só dos atendimentos dele. Não vê proprietário, captação nem comissão. Não cadastra, altera ou apaga imóveis, não publica e não mexe nas configurações.</p></section></div></div>

@@ -1,6 +1,6 @@
 // Conversa com o Supabase. Mesma interface de banco-teste.js.
 const LOTE = 1000;
-const ERROS_EQUIPE = { sessao: 'Sua sessão terminou. Entre de novo.', sem_permissao: 'Só um administrador pode fazer isso.', dados_incompletos: 'Confira o nome e o e-mail.', email_em_uso: 'Já existe um login com esse e-mail.', limite_admin: 'Já existem 2 administradores.' };
+const ERROS_EQUIPE = { sessao: 'Sua sessão terminou. Entre de novo.', sem_permissao: 'Só um administrador pode fazer isso.', dados_incompletos: 'Confira o nome e o e-mail.', email_em_uso: 'Já existe um login com esse e-mail.', limite_admin: 'Já existem 2 administradores.', senha_curta: 'A senha precisa ter pelo menos 8 caracteres.', senha_fraca: 'Essa senha é fraca ou muito usada. Escolha outra.' };
 export async function criarBanco({ url, chave }) {
   let papel = null;
   const sb = window.supabase.createClient(url, chave);
@@ -67,7 +67,7 @@ export async function criarBanco({ url, chave }) {
       const { data, error } = await sb.functions.invoke('equipe', { body: corpo }); if (!error) return data;
       const r = await error.context?.json?.().catch(() => null); throw new Error(ERROS_EQUIPE[r?.erro] || 'Não foi possível concluir. Tente de novo.');
     },
-    criarPerfil({ nome, email, papel: p }) { return this.acaoEquipe({ acao: 'criar', nome, email, papel: p }); },
+    criarPerfil({ nome, email, senha, papel: p }) { return this.acaoEquipe({ acao: 'criar', nome, email, senha, papel: p }); },
     novaSenha(id) { return this.acaoEquipe({ acao: 'senha', id }); },
     async trocarSenha(senha) {
       const { error } = await sb.auth.updateUser({ password: senha }); if (!error) return;

@@ -639,3 +639,18 @@ a.sair { color: inherit; }
 .ver__texto { white-space: pre-line; }
 .duas-colunas + .bloco { margin-top: 16px; }
 @media (max-width: 820px) { .nav a[href="#/equipe"] { display: none; } .ver__fotos img { height: 200px; } }
+
+/* Submenu de Imóveis */
+.nav__grupo > button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; border: 0; border-radius: 10px; background: none; color: rgba(255,255,255,.78); font: inherit; font-weight: 500; text-align: left; cursor: pointer; }
+.nav__grupo > button:hover, .nav__grupo:not(.aberto):has([aria-current]) > button { background: rgba(255,255,255,.1); color: #fff; }
+.nav__grupo > button svg:last-child { margin-left: auto; transition: transform .15s; }
+.nav__grupo.aberto > button svg:last-child { transform: rotate(90deg); }
+.nav__sub { display: none; gap: 2px; margin: 4px 0 4px 21px; padding-left: 12px; border-left: 1px solid rgba(255,255,255,.2); }
+.aberto > .nav__sub { display: grid; }
+.nav__sub a { padding: 8px 12px; font-size: 14px; }
+.nav__sub svg, .nav__cel { display: none; }
+@media (max-width: 820px) {
+  .nav__grupo, .nav__grupo > .nav__sub { display: contents; } .nav__grupo > button, .nav__pc { display: none; }
+  .nav__sub a { padding: 6px 4px; font-size: 10px; } .nav__sub svg { display: block; } .nav__cel { display: inline; }
+}
+@media (prefers-reduced-motion: reduce) { .nav__grupo > button svg:last-child { transition: none; } }

@@ -25,12 +25,14 @@ Deno.serve(async (req) => {
     if (!papel.ok) return responder(401, { erro: 'sessao' });
     if (papel.dados !== 'admin') return responder(403, { erro: 'sem_permissao' });
 
-    const p = await req.json().catch(() => ({})); const servico = `Bearer ${CHAVE}`; const senha = novaSenha();
+    const p = await req.json().catch(() => ({})); const servico = `Bearer ${CHAVE}`;
     if (p.acao === 'criar') {
       const nome = String(p.nome || '').trim(), email = String(p.email || '').trim().toLowerCase();
       if (!nome || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !['admin', 'corretor'].includes(p.papel)) return responder(400, { erro: 'dados_incompletos' });
+      // Quem cria escolhe a senha; ela segue exatamente como foi digitada.
+      const senha = String(p.senha || ''); if (senha.length < 8 || senha.length > 72) return responder(400, { erro: 'senha_curta' });
       const u = await pedir('/auth/v1/admin/users', servico, 'POST', { email, password: senha, email_confirm: true });
-      if (!u.ok) return responder(400, { erro: u.status === 422 ? 'email_em_uso' : 'falha' });
+      if (!u.ok) return responder(400, { erro: /weak_password/.test(JSON.stringify(u.dados)) ? 'senha_fraca' : u.status === 422 ? 'email_em_uso' : 'falha' });
       const inc = await pedir('/rest/v1/rpc/incluir_na_equipe', quem, 'POST', { p_id: u.dados.id, p_nome: nome, p_papel: p.papel });
       if (!inc.ok) { await pedir(`/auth/v1/admin/users/${u.dados.id}`, servico, 'DELETE'); return responder(400, { erro: /limite_admin/.test(JSON.stringify(inc.dados)) ? 'limite_admin' : 'falha' }); }
       return responder(200, { email, senha });
@@ -39,6 +41,7 @@ Deno.serve(async (req) => {
       const lista = await pedir('/rest/v1/rpc/lista_equipe', quem, 'POST', {});
       const alvo = lista.ok && lista.dados.find((x) => x.user_id === p.id && x.papel === 'corretor');
       if (!alvo) return responder(403, { erro: 'sem_permissao' });
+      const senha = novaSenha();
       const u = await pedir(`/auth/v1/admin/users/${alvo.user_id}`, servico, 'PUT', { password: senha });
       return u.ok ? responder(200, { email: alvo.email, senha }) : responder(400, { erro: 'falha' });
     }
