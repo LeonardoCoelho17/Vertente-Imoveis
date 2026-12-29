@@ -122,6 +122,8 @@ await gravar('_headers', `/*
   X-Frame-Options: SAMEORIGIN
 ${real ? '' : '  X-Robots-Tag: noindex\n'}/painel/*
   X-Robots-Tag: noindex
+https://vertente-imoveis.leonardocoelho-advrj.workers.dev/*
+  X-Robots-Tag: noindex
 /js/*
   Cache-Control: no-cache
 /feeds/*
