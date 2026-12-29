@@ -12,7 +12,7 @@ O código está pronto para ligar. Faltam as contas, que são criadas por vocês
 > O Supabase mostra alertas "Security Definer" para `imoveis_publicos`, `config_publica`, `registrar_lead` e `e_da_equipe`. São intencionais: é por eles que o site lê só o que é público e envia contatos.
 
 1. Crie um projeto novo (região São Paulo).
-2. Em **SQL Editor**, cole e rode `supabase/01-estrutura.sql` , `supabase/03-atendimentos.sql`, `supabase/04-ficha-atendimento.sql` e, depois do passo 5, `supabase/05-perfis.sql`. Publique também a função `supabase/functions/equipe` (sem verificação automática de JWT: ela mesma confere quem pede).
+2. Em **SQL Editor**, cole e rode `supabase/01-estrutura.sql` , `supabase/03-atendimentos.sql`, `supabase/04-ficha-atendimento.sql` e, depois do passo 5, `supabase/05-perfis.sql` e `supabase/06-distribuir-e-cadastro.sql`. Publique também a função `supabase/functions/equipe` (sem verificação automática de JWT: ela mesma confere quem pede).
 3. Em **Authentication**, desligue o cadastro aberto de novos usuários.
 4. Em **Authentication > Users**, crie o login do primeiro administrador. Os outros são criados em **Equipe**, no painel.
 5. No **SQL Editor**, rode `supabase/02-primeiro-usuario.sql`, trocando o e-mail e o nome. Sem isso a pessoa entra, mas não vê nada.

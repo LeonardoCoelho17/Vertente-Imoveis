@@ -7,7 +7,7 @@ create table auth.users (id uuid primary key default gen_random_uuid(), email te
 create function auth.uid() returns uuid language sql stable as $$ select (nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub')::uuid $$;
 grant execute on function auth.uid() to anon, authenticated;
 create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
-create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text);
+create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text, owner_id text default (nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub'));
 alter table storage.objects enable row level security;
 grant all on storage.objects to anon, authenticated;
 -- O Supabase concede tudo por padrão; a estrutura precisa retirar.

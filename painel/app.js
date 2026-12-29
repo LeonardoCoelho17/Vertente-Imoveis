@@ -3,6 +3,7 @@
 import { STATUS, NEGOCIO, TIPOS, COMERCIAIS, SEM_COMODOS, CARACTERISTICAS, slug, caminhoImovel } from './comum/referencia.js';
 import { criarInicio } from './inicio.js';
 import { criarEquipe } from './equipe.js';
+import { criarCarteira } from './carteira.js';
 import { IMOVEL_INICIAL, FOTOS_INICIAIS } from './imovel-inicial.js';
 
 // ---------------------------------------------------------------- utilidades
@@ -57,7 +58,7 @@ const CONFIG_PADRAO = {
 };
 
 // ---------------------------------------------------------------- estado
-const S = { banco: null, imoveis: new Map(), leads: [], equipe: [], eventos: [], eu: null, papel: null, abrirLead: null, publicacao: {}, config: clone(CONFIG_PADRAO), carregado: false, form: null, uploadsSessao: new Set() };
+const S = { banco: null, imoveis: new Map(), leads: [], equipe: [], eventos: [], eu: null, papel: null, codigos: [], abrirLead: null, publicacao: {}, config: clone(CONFIG_PADRAO), carregado: false, form: null, uploadsSessao: new Set() };
 
 // ---------------------------------------------------------------- pendências
 // Cada falta diz a etapa do cadastro (0 a 5) e o campo onde se resolve.
@@ -179,6 +180,7 @@ async function remarcar(foto) {
 const idsDaFoto = (f) => [f.original, f.marcada, f.pequena].filter(Boolean);
 // Fotos que podem estar no site publicado só são apagadas depois que uma publicação já as tirou do ar.
 async function aposentarFotos(fotos) {
+  if (!admin()) return apagarFotos(fotos.flatMap(idsDaFoto)); // rascunho do corretor nunca foi ao ar
   await apagarFotos(fotos.map((f) => f.original).filter(Boolean));
   const ids = fotos.flatMap((f) => [f.marcada, f.pequena]).filter(Boolean);
   if (!ids.length) return;
@@ -202,7 +204,6 @@ const erroAsset = (e) => e?.message || 'Falha ao enviar a foto.';
 const ROTAS = [
   ['#/inicio', 'Dashboard', 'painel'],
   ['#/imoveis', 'Imóveis', 'casa'],
-  ['#/novo', 'Novo imóvel', 'mais'],
   ['#/contatos', 'Atendimentos', 'contato'],
   ['#/publicar', 'Publicar', 'enviar'],
   ['#/equipe', 'Equipe', 'pessoa'],
@@ -210,21 +211,31 @@ const ROTAS = [
 ];
 // O banco já recusa o que o corretor não pode; aqui é só para não mostrar o que não funcionaria.
 const admin = () => S.papel === 'admin';
-const SO_ADMIN = ['#/novo', '#/publicar', '#/equipe', '#/config'];
-let menuImoveis = false;
+// O corretor altera só o imóvel que ele cadastrou, enquanto um administrador não libera.
+const podeEditar = (i) => admin() || (i.criadoPor === S.eu && i.status === 'rascunho');
+const SO_ADMIN = ['#/distribuir', '#/publicar', '#/equipe', '#/config'];
+// Itens com submenu: abrem ali mesmo. No celular (barra de baixo) o toque vai direto para o primeiro.
+const SUBMENU = {
+  '#/imoveis': [['#/imoveis', 'Todos os imóveis'], ['#/novo', 'Novo imóvel']],
+  '#/contatos': [['#/contatos', 'Quadro'], ['#/distribuir', 'Distribuir'], ['#/clientes', 'Novo contato']]
+};
+const menuAberto = new Set();
 function montarNav() {
   const novos = S.leads.filter((l) => l.situacao === 'novo').length;
   const atual = $('#nav [aria-current]')?.getAttribute('href');
-  const item = ([h, t, i]) => `<a href="${h}">${ico(i)}<span>${t}</span>${h === '#/contatos' && novos ? `<b class="nav__novos" aria-label="${novos} novos">${novos}</b>` : ''}</a>`;
-  // Imóveis abre o submenu ali mesmo. No celular (barra de baixo) continua sendo um toque direto para a lista.
-  const grupo = () => `<div class="nav__grupo"><button type="button" aria-controls="nav-imoveis">${ico('casa')}<span>Imóveis</span>${ico('dir', 16)}</button>
-    <div class="nav__sub" id="nav-imoveis"><a href="#/imoveis">${ico('casa')}<span class="nav__pc">Todos os imóveis</span><span class="nav__cel">Imóveis</span></a><a href="#/novo"><span>Novo imóvel</span></a></div></div>`;
-  $('#nav').innerHTML = ROTAS.filter(([h]) => admin() || !SO_ADMIN.includes(h)).filter(([h]) => h !== '#/novo').map((r) => r[0] === '#/imoveis' && admin() ? grupo() : item(r)).join('');
-  $('.nav__grupo > button')?.addEventListener('click', () => { menuImoveis = !menuImoveis; abrirMenu(); });
+  const conta = (n, t) => n ? `<b class="nav__novos" aria-label="${n} ${t}">${n}</b>` : '';
+  const pode = ([h]) => admin() || !SO_ADMIN.includes(h);
+  $('#nav').innerHTML = ROTAS.filter(pode).map(([h, t, i]) => {
+    const n = h === '#/contatos' ? conta(novos, 'novos') : '';
+    if (!SUBMENU[h]) return `<a href="${h}">${ico(i)}<span>${t}</span>${n}</a>`;
+    return `<div class="nav__grupo" data-grupo="${h}"><button type="button">${ico(i)}<span>${t}</span>${n}${ico('dir', 16)}</button>
+      <div class="nav__sub">${SUBMENU[h].filter(pode).map(([g, r], k) => k ? `<a href="${g}"><span>${r}</span>${g === '#/distribuir' ? conta(carteira.semDono().length, 'sem responsável') : ''}</a>` : `<a href="${g}">${ico(i)}<span class="nav__pc">${r}</span><span class="nav__cel">${t}</span>${n && `<span class="nav__cel">${n}</span>`}</a>`).join('')}</div></div>`;
+  }).join('');
+  $$('.nav__grupo > button').forEach((b) => b.addEventListener('click', () => { const g = b.parentElement.dataset.grupo; if (!menuAberto.delete(g)) menuAberto.add(g); abrirMenu(); }));
   abrirMenu();
   if (atual) marcarNav(atual);
 }
-function abrirMenu() { const g = $('.nav__grupo'); if (!g) return; g.classList.toggle('aberto', menuImoveis); $('button', g).setAttribute('aria-expanded', menuImoveis); }
+function abrirMenu() { $$('.nav__grupo').forEach((g) => { const x = menuAberto.has(g.dataset.grupo); g.classList.toggle('aberto', x); $('button', g).setAttribute('aria-expanded', x); }); }
 function marcarNav(h) { $$('#nav a').forEach((a) => { if (a.getAttribute('href') === h) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }); }
 
 async function rota() {
@@ -235,14 +246,17 @@ async function rota() {
   }
   if (!h.startsWith('#/imovel/') && h !== '#/novo') S.form = null;
   S.ocupado = false; document.body.classList.remove('cadastro');
-  if (/^#\/(imoveis|novo|imovel\/)/.test(h)) { menuImoveis = true; abrirMenu(); }
+  if (/^#\/(imoveis|novo|imovel\/)/.test(h)) { menuAberto.add('#/imoveis'); abrirMenu(); }
+  if (/^#\/(contatos|distribuir|clientes)/.test(h)) { menuAberto.add('#/contatos'); abrirMenu(); }
   const v = $('#vista');
   v.oninput = v.onclick = null;
   if (!S.carregado) return;
   if (!admin() && SO_ADMIN.includes(h)) { location.replace('#/inicio'); return; }
+  if (h === '#/distribuir') { marcarNav(h); return carteira.telaDistribuir(); }
+  if (h === '#/clientes') { marcarNav(h); return carteira.telaClientes(); }
   if (h === '#/equipe') { marcarNav(h); return perfis.telaEquipe(); }
   if (h === '#/conta') { marcarNav(''); return perfis.telaConta(); }
-  if (!admin() && h.startsWith('#/imovel/')) { marcarNav('#/imoveis'); return perfis.telaImovel(decodeURIComponent(h.slice(9))); }
+  if (h.startsWith('#/imovel/')) { const c = decodeURIComponent(h.slice(9)), i = S.imoveis.get(c); if (!admin() && !(i && podeEditar(i))) { marcarNav('#/imoveis'); S.form = null; return perfis.telaImovel(c); } }
   if (h === '#/novo') { marcarNav('#/novo'); return telaForm(null); }
   if (h.startsWith('#/imovel/')) { marcarNav('#/imoveis'); return telaForm(decodeURIComponent(h.slice(9))); }
   if (h === '#/contatos') { marcarNav('#/contatos'); return telaContatos(); }
@@ -275,17 +289,18 @@ function cartaoImovel(i) {
       ${n > 1 ? `<div class="icard__tracos" aria-hidden="true">${i.fotos.slice(0, 10).map((_, k) => `<i class="${k ? '' : 'on'}"></i>`).join('')}</div>` : ''}</div>
     <a class="icard__abrir" href="${href}" aria-label="Abrir ${esc(i.titulo || 'imóvel')}, código ${esc(i.codigo)}"></a>
     ${n > 1 ? `<button type="button" class="icard__seta icard__seta--esq" data-passa="-1" aria-label="Foto anterior">${ico('esq', 18)}</button><button type="button" class="icard__seta icard__seta--dir" data-passa="1" aria-label="Próxima foto">${ico('dir', 18)}</button>` : ''}
-    <details class="icard__menu"><summary aria-label="Mais opções do imóvel ${esc(i.codigo)}">${ico('pontos', 18)}</summary><div><a href="${href}">${admin() ? 'Editar imóvel' : 'Ver imóvel'}</a>${i.status === 'ativo' && i.publicar?.site ? `<a href="${esc(urlNoSite(i))}" target="_blank" rel="noopener">Ver no site</a><button type="button" data-copiar>Copiar link</button>` : ''}</div></details>
+    <details class="icard__menu"><summary aria-label="Mais opções do imóvel ${esc(i.codigo)}">${ico('pontos', 18)}</summary><div><a href="${href}">${podeEditar(i) ? 'Editar imóvel' : 'Ver imóvel'}</a>${i.status === 'ativo' && i.publicar?.site ? `<a href="${esc(urlNoSite(i))}" target="_blank" rel="noopener">Ver no site</a><button type="button" data-copiar>Copiar link</button>` : ''}</div></details>
     <div class="icard__corpo"><div class="icard__nome"><h2>${esc(i.bairro || 'Sem bairro')}</h2><span class="etiqueta st-${esc(i.status)}">${esc(STATUS[i.status] || i.status)}</span></div>
       <p class="icard__local">${ico('pino', 15)}<span>${esc([`${e.cidade || 'Teresópolis'} - ${e.uf || 'RJ'}`, e.condominioNome].filter(Boolean).join(' · '))}</span></p>
       <div class="icard__comodos">${semCom ? '' : dado('cama', 'Quartos', inteiro(i.quartos)) + dado('suite', 'Suítes', inteiro(i.suites)) + dado('banho', 'Banheiros', inteiro(i.banheiros)) + dado('carro', 'Vagas', inteiro(i.vagas))}</div>
       <div class="icard__medidas">${dado('terreno', 'Área total', area(i.areaTotal))}${dado('planta', 'Área privativa', area(i.area))}${dado('imposto', 'IPTU', valor(i.iptu))}${dado('predio', 'Condomínio', valor(i.condominio))}</div></div>
     <footer class="icard__pe">${admin() ? `<span class="icard__captador">${ico('pessoa', 16)}<span>${esc(i.captacao?.captador || 'Sem captador')}</span></span>` : ''}
       <span class="canais"><span class="canal ${i.status === 'ativo' && i.publicar?.site ? 'canal--on' : ''}">Site</span><span class="canal ${i.status === 'ativo' && i.publicar?.portais ? 'canal--on' : ''}">Portais</span></span>
-      ${!admin() ? '' : p.length ? `<span class="pend" title="${esc(p.join(' · '))}">${p.length} ${p.length === 1 ? 'pendência' : 'pendências'}</span>` : '<span class="icard__ok">Completo</span>'}</footer></article>`;
+      ${!podeEditar(i) ? '' : p.length ? `<span class="pend" title="${esc(p.join(' · '))}">${p.length} ${p.length === 1 ? 'pendência' : 'pendências'}</span>` : '<span class="icard__ok">Completo</span>'}</footer></article>`;
 }
 
 function telaLista() {
+  const esperando = admin() ? [...S.imoveis.values()].filter((i) => i.status === 'rascunho' && S.equipe.some((e) => e.user_id === i.criadoPor && e.papel === 'corretor')) : [];
   const v = $('#vista');
   const todos = [...S.imoveis.values()];
   const ativos = todos.filter((i) => i.status === 'ativo');
@@ -304,10 +319,11 @@ function telaLista() {
       <div class="barra-imoveis__titulo"><h1>Imóveis</h1><span id="conta"></span></div>
       <input type="search" class="campo-linha" id="f-busca" placeholder="Buscar por código, título, bairro ou condomínio" value="${esc(F.busca)}" aria-label="Buscar">
       <div class="alterna" role="group" aria-label="Modo de ver">${[['grade', 'Grade'], ['lista', 'Lista']].map(([k, t]) => `<button type="button" data-vista="${k}" aria-pressed="${vistaLista === k}">${ico(k, 17)} ${t}</button>`).join('')}</div>
-      ${admin() ? `<a class="btn btn--vinho" href="#/novo">${ico('mais', 18)} Novo imóvel</a>` : ''}
+      <a class="btn btn--vinho" href="#/novo">${ico('mais', 18)} Novo imóvel</a>
     </header>
     <div class="filtros filtros--pilulas" id="filtros"></div>
     <p class="barra-imoveis__resumo">${ativos.length} ${ativos.length === 1 ? 'ativo' : 'ativos'} · ${ativos.filter((i) => i.publicar?.site).length} no site · ${ativos.filter((i) => i.publicar?.portais).length} nos portais</p>
+    ${esperando.length ? `<div class="aviso aviso--info" id="liberar" style="margin-bottom:16px">${ico('info')}<div><p><b>${esperando.length === 1 ? '1 imóvel de corretor espera' : `${esperando.length} imóveis de corretores esperam`} sua conferência.</b> Abra, revise e mude o status para Ativo.</p><p>${esperando.map((i) => `<a href="#/imovel/${encodeURIComponent(i.codigo)}">${esc(i.codigo)}, por ${esc(nomeEquipe(i.criadoPor))}</a>`).join(' · ')}</p></div></div>` : ''}
     <div id="lista"></div>`;
   const precoDe = (i) => (F.negocio === 'locacao' || i.negocio === 'locacao' ? i.precoLocacao : i.preco) || 0;
   const pintar = () => {
@@ -323,7 +339,7 @@ function telaLista() {
     $('#conta').textContent = lista.length === todos.length ? todos.length : `${lista.length} de ${todos.length}`;
     $('#lista').className = vistaLista === 'lista' || !lista.length ? 'cartao' : 'grade-imoveis';
     if (!todos.length) {
-      $('#lista').innerHTML = `<div class="vazio">${ico('casa', 36)}<h2>Nenhum imóvel cadastrado</h2>${admin() ? '<p>Comece pelo primeiro imóvel captado.</p><a class="btn btn--vinho" href="#/novo">Cadastrar imóvel</a> <button type="button" class="btn btn--contorno" id="trazer">Trazer o imóvel 412651</button>' : '<p>Quando houver imóvel liberado, ele aparece aqui.</p>'}</div>`;
+      $('#lista').innerHTML = `<div class="vazio">${ico('casa', 36)}<h2>Nenhum imóvel cadastrado</h2><p>Comece pelo primeiro imóvel captado.</p><a class="btn btn--vinho" href="#/novo">Cadastrar imóvel</a>${admin() ? ' <button type="button" class="btn btn--contorno" id="trazer">Trazer o imóvel 412651</button>' : ''}</div>`;
       $('#trazer')?.addEventListener('click', trazerInicial);
       return;
     }
@@ -332,7 +348,7 @@ function telaLista() {
     $('#lista').innerHTML = `<table class="tabela"><thead><tr><th>Imóvel</th><th>Valor</th><th>Status</th><th>Publicado em</th><th>Pendências</th><th>Atualizado</th></tr></thead><tbody>
       ${lista.map((i) => {
         const capa = i.fotos?.[0];
-        const p = admin() ? pendencias(i) : [];
+        const p = podeEditar(i) ? pendencias(i) : [];
         const valor = i.negocio === 'locacao' ? `${moeda(i.precoLocacao)}<small>/mês</small>` : moeda(i.preco);
         return `<tr data-cod="${esc(i.codigo)}" tabindex="0">
           <td class="col-item"><div class="item">${capa ? `<img src="${blobUrl(capa.pequena || capa.marcada)}" alt="" loading="lazy">` : `<div class="sem-foto">${ico('foto')}</div>`}
@@ -383,7 +399,7 @@ async function trazerInicial(e) {
 
 // ---------------------------------------------------------------- tela: formulário
 function proximoCodigo() {
-  const nums = [...S.imoveis.keys()].map((c) => /^VT(\d+)$/.exec(c)).filter(Boolean).map((m) => Number(m[1]));
+  const nums = [...S.codigos, ...S.imoveis.keys()].map((c) => /^VT(\d+)$/.exec(c)).filter(Boolean).map((m) => Number(m[1]));
   return 'VT' + String((nums.length ? Math.max(...nums) : 0) + 1).padStart(3, '0');
 }
 function imovelVazio() {
@@ -462,6 +478,7 @@ function telaForm(codigo) {
     dados.publicar = Object.assign(imovelVazio().publicar, dados.publicar || {});
     dados.proprietario = Object.assign(imovelVazio().proprietario, dados.proprietario || {});
     dados.captacao = Object.assign(imovelVazio().captacao, dados.captacao || {});
+    if (!existente && !admin()) dados.captacao.captador = nomeEquipe(S.eu);
     if (typeof dados.captacao.comissao === 'string') dados.captacao.comissao = numOuNulo(dados.captacao.comissao.replace('%', ''));
     S.form = { codigoOriginal: codigo || null, dados, base: existente?.atualizadoEm || null, sujo: false, removidas: [], hash: location.hash, ocupado: 0, etapa: S.irEtapa || 0 };
     S.irEtapa = 0;
@@ -472,7 +489,7 @@ function telaForm(codigo) {
     <aside class="cad__passos">
       <div class="cad__titulo"><button type="button" class="icone" data-sair aria-label="Sair do cadastro">${ico('x')}</button><strong>${existente ? `Imóvel ${esc(existente.codigo)}` : 'Novo imóvel'}</strong></div>
       <nav aria-label="Etapas do cadastro">${PASSOS.map(([nome, , , icone], k) => `<button type="button" class="passo" data-ir="${k}"><span class="passo__ico">${ico(icone, 22)}</span><span class="passo__nome">${nome}</span><span class="passo__n"></span></button>`).join('')}</nav>
-      ${existente ? `<div class="cad__extra">${S.config.dominio && existente.status === 'ativo' ? `<a class="btn btn--contorno btn--pequeno" href="${esc(urlNoSite(existente))}" target="_blank" rel="noopener">Ver no site</a>` : ''}<button type="button" class="btn btn--texto btn--perigo btn--pequeno" id="excluir">Excluir</button></div>` : ''}
+      ${existente ? `<div class="cad__extra">${S.config.dominio && existente.status === 'ativo' ? `<a class="btn btn--contorno btn--pequeno" href="${esc(urlNoSite(existente))}" target="_blank" rel="noopener">Ver no site</a>` : ''}${admin() ? '<button type="button" class="btn btn--texto btn--perigo btn--pequeno" id="excluir">Excluir</button>' : ''}</div>` : ''}
     </aside>
     <form id="form" class="cad__centro" novalidate>
       <header class="cad__cabeca"><div><span id="cad-n"></span><h1 id="cad-titulo" tabindex="-1"></h1><p id="cad-sub"></p></div></header>
@@ -552,7 +569,8 @@ function telaForm(codigo) {
             ${campo('selo', 'Selo no card', { cls: 'c4', opcoes: [['', 'Nenhum'], 'Novo', 'Exclusivo', 'Oportunidade', 'Reduziu o preço'] })}
             ${campo('video', 'Vídeo do YouTube', { cls: 'c8', ph: 'Cole o link do vídeo', opcional: true })}
           </div></div>
-          <div class="cartao bloco"><h2>Publicação</h2><p class="ajuda">Só imóveis com status <b>Ativo</b> saem no site e nos portais. Vendidos, alugados e inativos saem do ar na próxima publicação.</p>
+          ${admin() ? '' : `<div class="aviso aviso--info">${ico('info')}<div><p>O imóvel fica como rascunho até um administrador conferir e liberar. Depois disso, só ele altera.</p></div></div>`}
+          <div class="cartao bloco" ${admin() ? '' : 'style="display:none"'}><h2>Publicação</h2><p class="ajuda">Só imóveis com status <b>Ativo</b> saem no site e nos portais. Vendidos, alugados e inativos saem do ar na próxima publicação.</p>
           <div class="grade" style="margin-bottom:16px">
             ${campo('status', 'Status', { cls: 'c6', opcoes: Object.entries(STATUS) })}
           </div>
@@ -793,7 +811,7 @@ function telaForm(codigo) {
     $$('.campo--erro').forEach((c) => c.classList.remove('campo--erro'));
     d.codigo = String(d.codigo || '').trim().toUpperCase().replace(/\s+/g, '');
     if (!/^[A-Z0-9][A-Z0-9_-]{0,19}$/.test(d.codigo)) erro('codigo', 'Use só letras, números, hífen ou sublinhado.');
-    else if (!existente && S.imoveis.has(d.codigo)) erro('codigo', 'Já existe um imóvel com esse código.');
+    else if (!existente && (S.imoveis.has(d.codigo) || S.codigos.includes(d.codigo))) erro('codigo', 'Já existe um imóvel com esse código.');
     if (d.status === 'ativo') {
       if (!d.titulo?.trim()) erro('titulo', 'Obrigatório para publicar.');
       if (!d.bairro?.trim()) erro('bairro', 'Obrigatório para publicar.');
@@ -832,7 +850,7 @@ function telaForm(codigo) {
     S.uploadsSessao.clear();
     S.irEtapa = seguir ?? S.form.etapa; S.form = null;
     await recarregar().catch(() => {});
-    if (seguir == null) toast(salvar.status === 'ativo' ? 'Imóvel salvo. Para aparecer no site, use Publicar.' : 'Imóvel salvo.');
+    if (seguir == null) toast(salvar.status === 'ativo' ? 'Imóvel salvo. Para aparecer no site, use Publicar.' : admin() ? 'Imóvel salvo.' : 'Imóvel salvo. Um administrador vai conferir e liberar.');
     location.hash = '#/imovel/' + encodeURIComponent(salvar.codigo);
     if (existente) rota();
   }
@@ -929,7 +947,7 @@ const diaBr = (d) => d.slice(0, 10).split('-').reverse().join('/');
 const dataHora = (iso) => new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 const opcoes = (mapa, atual) => Object.entries(mapa).map(([k, r]) => `<option value="${esc(k)}" ${k === (atual || '') ? 'selected' : ''}>${esc(r)}</option>`).join('');
 const nomeEquipe = (id) => S.equipe.find((e) => e.user_id === id)?.nome || '';
-const CANAIS = ['WhatsApp', 'Ligação', 'Portal (ZAP, VivaReal, OLX)', 'Instagram', 'Indicação', 'Placa', 'Outro'];
+const CANAIS = ['Carteira própria', 'WhatsApp', 'Ligação', 'Portal (ZAP, VivaReal, OLX)', 'Instagram', 'Indicação', 'Placa', 'Outro'];
 const ROTULOS = { canal: 'Chegou por', modo: 'Visita', data: 'Data preferida', periodo: 'Período', assunto: 'Assunto', mensagem: 'Mensagem', preferencia: 'Prefere contato por', finalidade: 'Deseja', tipo: 'Tipo', bairro: 'Bairro', area: 'Área (m²)', quartos: 'Quartos', suites: 'Suítes', vagas: 'Vagas', valor: 'Valor pretendido', descricao: 'Descrição' };
 // Dias sem movimentação até o cartão ganhar alerta. Fechado e Perdido não têm alerta.
 const LIMITE_PARADO = { novo: 1, atendimento: 3, visita: 3, proposta: 3 };
@@ -962,6 +980,7 @@ function cartaoLead(x) {
 function telaContatos() {
   $('#vista').innerHTML = `
     <div class="topo-mobile">Vertente</div>
+    ${carteira.abas('#/contatos')}
     <header class="cabeca"><div><h1>Atendimentos</h1><p>Arraste o cartão ou use a lista dele para mudar de etapa. Clique no nome para ver tudo e anotar.</p></div>
       <div class="cabeca__acoes"><button class="btn btn--contorno" id="atualizar">Atualizar</button><button class="btn btn--vinho" id="novo-lead">${ico('mais', 18)} Novo atendimento</button></div></header>
     <div class="filtros">
@@ -991,6 +1010,7 @@ function telaContatos() {
     try {
       await S.banco.atualizarLead(x.id, campos);
       if ((campos.situacao ?? x.situacao) !== x.situacao || (campos.anotacoes ?? x.anotacoes) !== x.anotacoes) x.movido_em = agora();
+      if (campos.responsavel && campos.responsavel !== x.responsavel) x.movido_em = agora();
       Object.assign(x, campos); montarNav(); pintar(); return true;
     } catch (err) { toast(err.message); pintar(); return false; }
   };
@@ -1031,7 +1051,7 @@ function telaContatos() {
     const id = x.id;
     const recarregarEventos = async () => { try { eventos = await S.banco.eventos(id); } catch (e) { eventos = eventos || []; toast(e.message); } };
     const codigos = () => [x.imovel_codigo, ...(x.outros_imoveis || [])].filter(Boolean);
-    const salvarCampos = async (campos) => { const deu = await gravar(x, campos); if (deu && campos.situacao) await recarregarEventos(); desenhar(); return deu; };
+    const salvarCampos = async (campos) => { const deu = await gravar(x, campos); if (deu && (campos.situacao || campos.responsavel)) await recarregarEventos(); desenhar(); return deu; };
     const registrar = async (ev, campos) => {
       await S.banco.criarEvento({ lead_id: id, ...ev }); x.movido_em = agora();
       if (Object.keys(campos).length) await gravar(x, campos); else pintar();
@@ -1058,10 +1078,11 @@ function telaContatos() {
     const linhaEvento = (e) => {
       const [de, para] = e.tipo === 'etapa' ? e.texto.split('>') : [];
       const sits = e.tipo === 'visita' ? SIT_VISITA : e.tipo === 'proposta' ? SIT_PROPOSTA : null;
-      const titulo = { etapa: `${ETAPAS[de] || de} → ${ETAPAS[para] || para}`, followup: `Follow-up · ${e.canal}`, visita: `Visita · ${e.quando ? dataHora(e.quando) : ''} · ${e.canal}`, proposta: `Proposta · ${moeda(e.valor)}`, perda: `Perdido · ${e.canal}` }[e.tipo];
-      return `<li class="evento evento--${esc(e.tipo)}" data-ev="${esc(e.id)}"><div><b>${esc(titulo)}</b>${e.imovel_codigo ? `<span class="item__sub">Imóvel ${esc(e.imovel_codigo)}</span>` : ''}${e.tipo !== 'etapa' && e.texto ? `<p>${esc(e.texto)}</p>` : ''}
+      const titulo = { etapa: `${ETAPAS[de] || de} → ${ETAPAS[para] || para}`, followup: `Follow-up · ${e.canal}`, visita: `Visita · ${e.quando ? dataHora(e.quando) : ''} · ${e.canal}`, proposta: `Proposta · ${moeda(e.valor)}`, perda: `Perdido · ${e.canal}`, passagem: `Passado para ${e.texto}` }[e.tipo];
+      const automatico = ['etapa', 'passagem'].includes(e.tipo);
+      return `<li class="evento evento--${esc(e.tipo)}" data-ev="${esc(e.id)}"><div><b>${esc(titulo)}</b>${e.imovel_codigo ? `<span class="item__sub">Imóvel ${esc(e.imovel_codigo)}</span>` : ''}${!automatico && e.texto ? `<p>${esc(e.texto)}</p>` : ''}
         <span class="item__sub">${esc([nomeEquipe(e.autor), dataHora(e.criado_em)].filter(Boolean).join(' · '))}</span></div>
-        <div class="evento__acoes">${sits ? `<select data-ev-sit aria-label="Situação">${opcoes(sits, e.situacao)}</select>` : ''}${e.tipo !== 'etapa' && (admin() || e.autor === S.eu) ? `<button type="button" class="icone" data-ev-apagar aria-label="Apagar registro">${ico('lixo', 17)}</button>` : ''}</div></li>`;
+        <div class="evento__acoes">${sits ? `<select data-ev-sit aria-label="Situação">${opcoes(sits, e.situacao)}</select>` : ''}${!automatico && (admin() || e.autor === S.eu) ? `<button type="button" class="icone" data-ev-apagar aria-label="Apagar registro">${ico('lixo', 17)}</button>` : ''}</div></li>`;
     };
     const listaEventos = (l, vazio) => eventos === null ? '<p class="item__sub">Carregando…</p>' : l.length ? `<ol class="eventos">${l.map(linhaEvento).join('')}</ol>` : `<p class="coluna__vazia">${vazio}</p>`;
     const ABAS = {
@@ -1305,7 +1326,8 @@ async function remarcarTudo(e) {
 // ---------------------------------------------------------------- início
 async function recarregarLeads() { [S.leads, S.equipe] = await Promise.all([S.banco.leads(), S.banco.equipe()]); montarNav(); }
 async function recarregar() {
-  const { imoveis, config } = await S.banco.carregar();
+  const { imoveis, config, codigos } = await S.banco.carregar();
+  S.codigos = codigos || [];
   S.imoveis = new Map(imoveis.map((i) => [i.codigo, i]));
   S.config = Object.assign(clone(CONFIG_PADRAO), config.empresa);
   S.config.marca = Object.assign({}, CONFIG_PADRAO.marca, config.empresa?.marca);
@@ -1347,8 +1369,9 @@ async function abrir() {
   rota();
 }
 
-const { telaInicio, abrirArte } = criarInicio({ admin, S, $, $$, esc, ico, moeda, num, reais, toast, blobUrl, carregarLogo, emBranco, abrirImagem, paraBlob, urlNoSite, fone, zapDe, ETAPAS, LIMITE_PARADO, NEGOCIO, SEM_COMODOS, diasParado, hojeLocal, diaBr });
+const { telaInicio, abrirArte } = criarInicio({ admin, semDono: () => carteira.semDono(), S, $, $$, esc, ico, moeda, num, reais, toast, blobUrl, carregarLogo, emBranco, abrirImagem, paraBlob, urlNoSite, fone, zapDe, ETAPAS, LIMITE_PARADO, NEGOCIO, SEM_COMODOS, diasParado, hojeLocal, diaBr });
 
+const carteira = criarCarteira({ admin, S, $, esc, ico, toast, quando, fone, zapDe, nomeEquipe, montarNav, opcoesImovel, agora, blobUrl, ORIGEM, ETAPAS, CANAIS });
 const perfis = criarEquipe({ S, $, esc, ico, toast, num, moeda, blobUrl, urlNoSite, abrirArte, sair, STATUS, NEGOCIO });
 
 async function iniciar() {
@@ -1357,7 +1380,7 @@ async function iniciar() {
   S.banco = await criarBanco(cfg);
   if (S.banco.modo === 'teste') $('#faixa-teste').hidden = false;
   montarNav();
-  window.addEventListener('hashchange', rota);
+  window.addEventListener('hashchange', () => { scrollTo(0, 0); rota(); });
   window.addEventListener('beforeunload', (e) => { if (S.form?.sujo) { e.preventDefault(); e.returnValue = ''; } });
   // Ao voltar para a aba, busca o que a equipe mudou, sem mexer em formulário aberto.
   document.addEventListener('visibilitychange', async () => {
@@ -1369,7 +1392,7 @@ async function iniciar() {
 }
 // Aba aberta há muito tempo continua com o painel antigo: avisa quando sai versão nova.
 async function vigiarVersao() {
-  const ler = async () => { try { const e = await Promise.all(['app.js', 'inicio.js', 'equipe.js'].map(async (n) => { const r = await fetch('/painel/' + n, { method: 'HEAD', cache: 'no-store' }); return r.ok && r.headers.get('etag')?.replace(/^W\//, ''); })); return e.every(Boolean) ? e.join() : null; } catch (e) { return null; } };
+  const ler = async () => { try { const e = await Promise.all(['app.js', 'inicio.js', 'equipe.js', 'carteira.js'].map(async (n) => { const r = await fetch('/painel/' + n, { method: 'HEAD', cache: 'no-store' }); return r.ok && r.headers.get('etag')?.replace(/^W\//, ''); })); return e.every(Boolean) ? e.join() : null; } catch (e) { return null; } };
   const inicial = await ler(); if (!inicial) return;
   const conferir = async () => {
     if (document.hidden || $('.versao')) return;

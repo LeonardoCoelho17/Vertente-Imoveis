@@ -20,7 +20,7 @@ export function criarEquipe({ S, $, esc, ico, toast, num, moeda, blobUrl, urlNoS
         <label class="campo c12"><span>Senha</span><input name="senha" minlength="8" maxlength="72" autocomplete="off" autocapitalize="none" spellcheck="false" required><small>Pelo menos 8 caracteres. A pessoa pode trocar depois.</small></label>
         <label class="campo c12"><span>Perfil</span><select name="papel"><option value="corretor">Corretor</option></select></label>
         <div class="c12"><button class="btn btn--vinho">Criar perfil</button></div></form></section>
-      <section class="cartao bloco eq__regras"><h2>O que cada perfil faz</h2><p><b>Administrador</b> (até 2 pessoas): acesso total ao painel e à equipe.</p><p><b>Corretor</b>: consulta os imóveis liberados, com endereço, cria artes e cuida só dos atendimentos dele. Não vê proprietário, captação nem comissão. Não cadastra, altera ou apaga imóveis, não publica e não mexe nas configurações.</p></section></div></div>
+      <section class="cartao bloco eq__regras"><h2>O que cada perfil faz</h2><p><b>Administrador</b> (até 2 pessoas): acesso total ao painel e à equipe.</p><p><b>Corretor</b>: consulta os imóveis liberados, com endereço, cria artes, cadastra contatos e move no quadro os atendimentos dele. Também cadastra imóvel, que fica como rascunho até um administrador liberar. Só vê proprietário e comissão dos imóveis que ele mesmo cadastrou. Não publica, não apaga imóveis e não mexe nas configurações.</p></section></div></div>
       <dialog class="janela" id="janela-senha"></dialog>`;
     const pintar = () => {
       $('#eq-lista').innerHTML = lista.map((x) => `<div class="eq__item" data-id="${esc(x.user_id)}"><div><b>${esc(x.nome || 'Sem nome')}</b><span>${esc(x.email)}</span></div><span class="etiqueta ${x.ativo ? 'st-ativo' : 'st-inativo'}">${x.ativo ? PAPEL[x.papel] : 'Sem acesso'}</span>
@@ -30,6 +30,7 @@ export function criarEquipe({ S, $, esc, ico, toast, num, moeda, blobUrl, urlNoS
     };
     const recarregar = async () => { [lista, S.equipe] = await Promise.all([S.banco.listaEquipe(), S.banco.equipe()]); if ($('#eq-lista')) pintar(); };
     try { await recarregar(); } catch (e) { if ($('#eq-lista')) $('#eq-lista').innerHTML = `<p class="campo__erro">${esc(e.message)}</p>`; }
+    $('#eq-novo')?.addEventListener('input', () => { S.ocupado = true; });
     $('#eq-novo')?.addEventListener('submit', async (e) => {
       e.preventDefault(); const f = e.target, b = $('button', f), d = Object.fromEntries(new FormData(f));
       if (d.papel === 'admin' && !confirm(`${d.nome} vai ter acesso total: proprietários, comissões, configurações e equipe. Criar mesmo assim?`)) return;

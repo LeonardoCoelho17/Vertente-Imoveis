@@ -37,7 +37,7 @@ export async function criarBanco() {
     excluirImovel: (c) => apagar('imoveis', c),
     salvarConfig: (c, v) => gravar('config', c, v),
     async leads() { return (await todos('leads')).sort((a, z) => z.criado_em.localeCompare(a.criado_em)); },
-    async equipe() { return [{ user_id: 'teste', nome: 'Pessoa de teste', papel: 'admin', ativo: true }]; },
+    async equipe() { return [{ user_id: 'teste', nome: 'Pessoa de teste', papel: 'admin', ativo: true }, { user_id: 't2', nome: 'Corretor de exemplo', papel: 'corretor', ativo: true }]; },
     async listaEquipe() { return [{ user_id: 'teste', nome: 'Pessoa de teste', email: 'teste@exemplo.com', papel: 'admin', ativo: true }, { user_id: 't2', nome: 'Corretor de exemplo', email: 'corretor@exemplo.com', papel: 'corretor', ativo: true }]; },
     async criarPerfil() { throw new Error('No modo de teste não dá para criar perfis.'); }, async novaSenha() { return this.criarPerfil(); }, async mudarCorretor() { return this.criarPerfil(); }, async trocarSenha() { return this.criarPerfil(); },
     async eventos(lead) { return (await todos('eventos')).filter((e) => e.lead_id === lead).sort((a, z) => z.criado_em.localeCompare(a.criado_em)); },
@@ -45,7 +45,7 @@ export async function criarBanco() {
     async criarEvento(ev) { const id = crypto.randomUUID(); await gravar('eventos', id, { texto: '', canal: '', imovel_codigo: '', quando: null, valor: null, situacao: '', ...ev, id, autor: 'teste', criado_em: new Date().toISOString() }); },
     async atualizarEvento(id, campos) { await gravar('eventos', id, { ...(await ler('eventos', id)), ...campos }); },
     excluirEvento: (id) => apagar('eventos', id),
-    async atualizarLead(id, campos) { const antes = await ler('leads', id); if (campos.situacao && campos.situacao !== antes.situacao) await this.criarEvento({ lead_id: id, tipo: 'etapa', texto: `${antes.situacao}>${campos.situacao}` }); await gravar('leads', id, { ...(await ler('leads', id)), ...campos, movido_em: new Date().toISOString() }); },
+    async atualizarLead(id, campos) { const antes = await ler('leads', id); if (campos.responsavel && campos.responsavel !== antes.responsavel) await this.criarEvento({ lead_id: id, tipo: 'passagem', texto: (await this.equipe()).find((e) => e.user_id === campos.responsavel)?.nome || '' }); if (campos.situacao && campos.situacao !== antes.situacao) await this.criarEvento({ lead_id: id, tipo: 'etapa', texto: `${antes.situacao}>${campos.situacao}` }); await gravar('leads', id, { ...(await ler('leads', id)), ...campos, movido_em: new Date().toISOString() }); },
     async criarLead(lead) { const em = new Date().toISOString(); const l = { ...lead, id: crypto.randomUUID(), criado_em: em, movido_em: em }; await gravar('leads', l.id, l); return l; },
     excluirLead: (id) => apagar('leads', id),
     fotos: {
