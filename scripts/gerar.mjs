@@ -50,6 +50,7 @@ await cp(path.join(raiz, 'painel'), path.join(dist, 'painel'), { recursive: true
 await cp(path.join(raiz, 'comum'), path.join(dist, 'painel/comum'), { recursive: true });
 await mkdir(path.join(dist, 'painel/vendor'), { recursive: true });
 await cp(path.join(raiz, 'node_modules/@supabase/supabase-js/dist/umd/supabase.js'), path.join(dist, 'painel/vendor/supabase.js'));
+for (const f of ['leaflet-src.esm.js', 'leaflet.css']) await cp(path.join(raiz, 'node_modules/leaflet/dist', f), path.join(dist, 'painel/vendor', f));
 await gravar('js/config.js', `window.VERTENTE_CONFIG = ${js(real ? { url, chave } : {})};\n`);
 if (real) await gravar('js/imoveis-dados.js', `window.IMOVEIS_REAIS = true;\nwindow.IMOVEIS_CRM = ${js(imoveis)};\n`);
 

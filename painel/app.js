@@ -4,6 +4,7 @@ import { STATUS, NEGOCIO, TIPOS, COMERCIAIS, SEM_COMODOS, CARACTERISTICAS, slug,
 import { criarInicio } from './inicio.js';
 import { criarEquipe } from './equipe.js';
 import { criarCarteira } from './carteira.js';
+import { criarFicha } from './ficha.js';
 import { IMOVEL_INICIAL, FOTOS_INICIAIS } from './imovel-inicial.js';
 
 // ---------------------------------------------------------------- utilidades
@@ -38,6 +39,7 @@ const ICONES = {
   terreno: '<path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/>', predio: '<path d="M6 21V4h12v17M4 21h16M10 8h.01M14 8h.01M10 12h.01M14 12h.01M10 21v-4h4v4"/>', imposto: '<path d="M4 9l8-5 8 5zM5 20h14M7 9v8M12 9v8M17 9v8"/>',
   grade: '<rect x="4" y="4" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1"/>', lista: '<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>',
   painel: '<path d="M4 13a8 8 0 1 1 16 0M4 13v5h16v-5M12 13l4-4"/>', papel: '<path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h4"/>', olho: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  compartilhar: '<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.3 10.8l7.4-4.4M8.3 13.2l7.4 4.4"/>', baixar: '<path d="M12 4v11M7.5 11l4.5 4.5 4.5-4.5M4 20h16"/>', lupa: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>', historico: '<path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5M3.5 4v4.5H8M12 7.5V12l3 2"/>',
   pontos: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/>', pessoa: '<circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>', cadeado: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   pino: '<path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>', planta: '<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 12h7M10 4v5M10 15v5M14 12h7"/>',
@@ -58,7 +60,7 @@ const CONFIG_PADRAO = {
 };
 
 // ---------------------------------------------------------------- estado
-const S = { banco: null, imoveis: new Map(), leads: [], equipe: [], eventos: [], eu: null, papel: null, codigos: [], abrirLead: null, publicacao: {}, config: clone(CONFIG_PADRAO), carregado: false, form: null, uploadsSessao: new Set() };
+const S = { banco: null, imoveis: new Map(), leads: [], equipe: [], eventos: [], eu: null, papel: null, codigos: [], abrirLead: null, antes: '', publicacao: {}, config: clone(CONFIG_PADRAO), carregado: false, form: null, uploadsSessao: new Set() };
 
 // ---------------------------------------------------------------- pendências
 // Cada falta diz a etapa do cadastro (0 a 5) e o campo onde se resolve.
@@ -246,7 +248,7 @@ async function rota() {
   }
   if (!h.startsWith('#/imovel/') && h !== '#/novo') S.form = null;
   S.ocupado = false; document.body.classList.remove('cadastro');
-  if (/^#\/(imoveis|novo|imovel\/)/.test(h)) { menuAberto.add('#/imoveis'); abrirMenu(); }
+  if (/^#\/(imoveis|novo|imovel\/|ver\/)/.test(h)) { menuAberto.add('#/imoveis'); abrirMenu(); }
   if (/^#\/(contatos|distribuir|clientes)/.test(h)) { menuAberto.add('#/contatos'); abrirMenu(); }
   const v = $('#vista');
   v.oninput = v.onclick = null;
@@ -256,7 +258,8 @@ async function rota() {
   if (h === '#/clientes') { marcarNav(h); return carteira.telaClientes(); }
   if (h === '#/equipe') { marcarNav(h); return perfis.telaEquipe(); }
   if (h === '#/conta') { marcarNav(''); return perfis.telaConta(); }
-  if (h.startsWith('#/imovel/')) { const c = decodeURIComponent(h.slice(9)), i = S.imoveis.get(c); if (!admin() && !(i && podeEditar(i))) { marcarNav('#/imoveis'); S.form = null; return perfis.telaImovel(c); } }
+  if (h.startsWith('#/imovel/')) { const c = decodeURIComponent(h.slice(9)), i = S.imoveis.get(c); if (!admin() && !(i && podeEditar(i))) { S.form = null; location.replace('#/ver/' + encodeURIComponent(c)); return; } }
+  if (h.startsWith('#/ver/')) { marcarNav('#/imoveis'); telaLista(); return ficha.abrirFicha(decodeURIComponent(h.slice(6))); }
   if (h === '#/novo') { marcarNav('#/novo'); return telaForm(null); }
   if (h.startsWith('#/imovel/')) { marcarNav('#/imoveis'); return telaForm(decodeURIComponent(h.slice(9))); }
   if (h === '#/contatos') { marcarNav('#/contatos'); return telaContatos(); }
@@ -281,7 +284,7 @@ function cartaoImovel(i) {
   const inteiro = (v) => v == null ? '–' : num(v), area = (v) => v ? `${num(v)} m²` : 'não inf.', valor = (v) => v == null ? 'não inf.' : Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const dado = (icone, nome, v) => `<span title="${nome}">${ico(icone, 16)}<span class="so-leitor">${nome}: </span>${esc(v)}</span>`;
   const preco = i.negocio === 'locacao' ? `<small>Aluguel</small>${i.precoLocacao ? moeda(i.precoLocacao) : 'A informar'}` : `${i.negocio === 'ambos' && i.precoLocacao ? `<small>Aluguel ${moeda(i.precoLocacao)}</small>` : ''}${i.preco ? moeda(i.preco) : 'A informar'}`;
-  const href = '#/imovel/' + encodeURIComponent(i.codigo);
+  const href = '#/ver/' + encodeURIComponent(i.codigo);
   return `<article class="icard" data-cartao="${esc(i.codigo)}" data-foto="0">
     <div class="icard__foto">${capa ? `<img src="${blobUrl(capa.pequena || capa.marcada)}" alt="" loading="lazy">` : `<div class="icard__sem">${ico('foto', 30)}<span>Sem fotos</span></div>`}
       <div class="icard__chips"><span>${esc(i.tipo || 'Sem tipo')}</span><span>${esc(NEGOCIO[i.negocio] || '')}</span></div>
@@ -289,7 +292,7 @@ function cartaoImovel(i) {
       ${n > 1 ? `<div class="icard__tracos" aria-hidden="true">${i.fotos.slice(0, 10).map((_, k) => `<i class="${k ? '' : 'on'}"></i>`).join('')}</div>` : ''}</div>
     <a class="icard__abrir" href="${href}" aria-label="Abrir ${esc(i.titulo || 'imóvel')}, código ${esc(i.codigo)}"></a>
     ${n > 1 ? `<button type="button" class="icard__seta icard__seta--esq" data-passa="-1" aria-label="Foto anterior">${ico('esq', 18)}</button><button type="button" class="icard__seta icard__seta--dir" data-passa="1" aria-label="Próxima foto">${ico('dir', 18)}</button>` : ''}
-    <details class="icard__menu"><summary aria-label="Mais opções do imóvel ${esc(i.codigo)}">${ico('pontos', 18)}</summary><div><a href="${href}">${podeEditar(i) ? 'Editar imóvel' : 'Ver imóvel'}</a>${i.status === 'ativo' && i.publicar?.site ? `<a href="${esc(urlNoSite(i))}" target="_blank" rel="noopener">Ver no site</a><button type="button" data-copiar>Copiar link</button>` : ''}</div></details>
+    <details class="icard__menu"><summary aria-label="Mais opções do imóvel ${esc(i.codigo)}">${ico('pontos', 18)}</summary><div><a href="${href}">Ver ficha</a>${podeEditar(i) ? `<a href="#/imovel/${encodeURIComponent(i.codigo)}">Editar imóvel</a>` : ''}${i.status === 'ativo' && i.publicar?.site ? `<a href="${esc(urlNoSite(i))}" target="_blank" rel="noopener">Ver no site</a><button type="button" data-copiar>Copiar link</button>` : ''}</div></details>
     <div class="icard__corpo"><div class="icard__nome"><h2>${esc(i.bairro || 'Sem bairro')}</h2><span class="etiqueta st-${esc(i.status)}">${esc(STATUS[i.status] || i.status)}</span></div>
       <p class="icard__local">${ico('pino', 15)}<span>${esc([`${e.cidade || 'Teresópolis'} - ${e.uf || 'RJ'}`, e.condominioNome].filter(Boolean).join(' · '))}</span></p>
       <div class="icard__comodos">${semCom ? '' : dado('cama', 'Quartos', inteiro(i.quartos)) + dado('suite', 'Suítes', inteiro(i.suites)) + dado('banho', 'Banheiros', inteiro(i.banheiros)) + dado('carro', 'Vagas', inteiro(i.vagas))}</div>
@@ -377,8 +380,8 @@ function telaLista() {
   });
   // Um menu aberto por vez; clicar fora fecha.
   v.onclick = (e) => $$('.icard__menu[open]').forEach((m) => { if (!m.contains(e.target)) m.open = false; });
-  $('#lista').addEventListener('click', (e) => { const tr = e.target.closest('tr[data-cod]'); if (tr) location.hash = '#/imovel/' + encodeURIComponent(tr.dataset.cod); });
-  $('#lista').addEventListener('keydown', (e) => { const tr = e.target.closest('tr[data-cod]'); if (tr && e.key === 'Enter') location.hash = '#/imovel/' + encodeURIComponent(tr.dataset.cod); });
+  $('#lista').addEventListener('click', (e) => { const tr = e.target.closest('tr[data-cod]'); if (tr) location.hash = '#/ver/' + encodeURIComponent(tr.dataset.cod); });
+  $('#lista').addEventListener('keydown', (e) => { const tr = e.target.closest('tr[data-cod]'); if (tr && e.key === 'Enter') location.hash = '#/ver/' + encodeURIComponent(tr.dataset.cod); });
 }
 
 async function trazerInicial(e) {
@@ -402,13 +405,14 @@ function proximoCodigo() {
   const nums = [...S.codigos, ...S.imoveis.keys()].map((c) => /^VT(\d+)$/.exec(c)).filter(Boolean).map((m) => Number(m[1]));
   return 'VT' + String((nums.length ? Math.max(...nums) : 0) + 1).padStart(3, '0');
 }
+const ACEITA = ['Financiamento', 'FGTS', 'Permuta', 'Consórcio', 'Parcelamento direto', 'Fiador', 'Caução', 'Seguro-fiança'];
 function imovelVazio() {
   return {
     codigo: proximoCodigo(), status: 'rascunho', negocio: 'venda', tipo: 'Casa', finalidade: 'Residencial',
     titulo: '', descricao: '', bairro: '', endereco: { cep: '', rua: '', numero: '', complemento: '', cidade: 'Teresópolis', uf: 'RJ', condominioNome: '', exibir: 'bairro' },
     preco: null, precoLocacao: null, condominio: null, iptu: null, iptuPeriodo: 'anual',
     area: null, areaTotal: null, quartos: null, suites: null, banheiros: null, vagas: null, vagasCobertas: null, anoConstrucao: null,
-    posicaoSol: '', documentacao: '', situacao: '', caracteristicas: [], outras: '',
+    posicaoSol: '', documentacao: '', situacao: '', caracteristicas: [], outras: '', aceita: [], andar: null, elevadores: null, padrao: '', construtora: '',
     fotos: [], video: '', selo: '', destaque: false,
     publicar: { site: true, portais: false, tipoAnuncio: 'STANDARD' },
     proprietario: { nome: '', telefone: '', email: '', observacoes: '' }, captacao: { captador: '', data: '', exclusividade: false, comissao: null },
@@ -429,7 +433,7 @@ const campo = (nome, rotulo, extra = {}) => {
 };
 const obter = (o, caminho) => caminho.split('.').reduce((a, k) => a?.[k], o);
 const definir = (o, caminho, v) => { const ks = caminho.split('.'); const ult = ks.pop(); const alvo = ks.reduce((a, k) => (a[k] ??= {}), o); alvo[ult] = v; };
-const NUMERICOS = new Set(['preco', 'precoLocacao', 'condominio', 'iptu', 'area', 'areaTotal', 'quartos', 'suites', 'banheiros', 'vagas', 'vagasCobertas', 'anoConstrucao', 'captacao.comissao']);
+const NUMERICOS = new Set(['preco', 'precoLocacao', 'condominio', 'iptu', 'area', 'areaTotal', 'quartos', 'suites', 'banheiros', 'vagas', 'vagasCobertas', 'anoConstrucao', 'andar', 'elevadores', 'captacao.comissao']);
 
 // Dinheiro no jeito brasileiro: o ponto separa milhares e a vírgula, centavos.
 const textoDinheiro = (t) => { const [int, ...dec] = String(t).replace(/[^\d,]/g, '').split(','); const n = int.replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+$)/g, '.'); return dec.length ? `${n || '0'},${dec.join('').slice(0, 2)}` : n; };
@@ -530,6 +534,10 @@ function telaForm(codigo) {
             ${campo('vagasCobertas', 'Vagas cobertas', { tipo: 'number', cls: 'c2', attrs: 'step="1"', opcional: true })}
             ${campo('documentacao', 'Documentação', { cls: 'c3', opcoes: [['', '—'], 'Escriturada', 'Escritura em andamento', 'Promessa de compra e venda', 'Inventário'] })}
             ${campo('situacao', 'Situação financeira', { cls: 'c3', opcoes: [['', '—'], 'Quitado', 'Financiado', 'Aceita financiamento'] })}
+            ${campo('padrao', 'Padrão', { cls: 'c3', opcoes: [['', '—'], 'Simples', 'Médio', 'Alto', 'Luxo'] })}
+            ${campo('andar', 'Andar', { tipo: 'number', cls: 'c2', attrs: 'step="1"', opcional: true })}
+            ${campo('elevadores', 'Elevadores', { tipo: 'number', cls: 'c2', attrs: 'step="1"', opcional: true })}
+            ${campo('construtora', 'Construtora', { cls: 'c5', opcional: true })}
           </div></div>
           <div class="cartao bloco"><h2>Características</h2><p class="ajuda">Aparecem na página do imóvel e, quando o portal tem o item correspondente, no anúncio.</p>
           ${Object.entries(CARACTERISTICAS).map(([g, itens]) => `<div class="grupo-car"><h3>${esc(g)}</h3><div class="opcoes">${Object.keys(itens).map((c) => `<label class="opcao"><input type="checkbox" name="car" value="${esc(c)}"><span>${esc(c)}</span></label>`).join('')}</div></div>`).join('')}
@@ -543,6 +551,7 @@ function telaForm(codigo) {
             ${campo('iptu', 'IPTU', { tipo: 'dinheiro', cls: 'c4', prefixo: 'R$' })}
             ${campo('iptuPeriodo', 'IPTU é', { cls: 'c4', opcoes: [['', 'A confirmar'], ['anual', 'Anual'], ['mensal', 'Mensal']] })}
           </div></div>
+          <div class="cartao bloco bloco--privado"><h2>O que o proprietário aceita</h2><p class="ajuda">Só a equipe vê, na ficha do imóvel.</p><div class="opcoes">${ACEITA.map((c) => `<label class="opcao"><input type="checkbox" name="aceita" value="${esc(c)}"><span>${esc(c)}</span></label>`).join('')}</div></div>
           <div class="cartao bloco bloco--privado"><h2>Comissão</h2><p class="ajuda">Só a equipe vê. Não vai para o site nem para os portais.</p><div class="grade">
             ${campo('captacao.comissao', 'Porcentagem da comissão', { cls: 'c4', prefixo: '%', ph: 'Ex.: 6', attrs: 'inputmode="decimal" autocomplete="off" maxlength="6"' })}
             <div class="campo c8"><span>Valor da comissão</span><output class="calculo" id="comissao-valor" for="f-captacao-comissao f-preco"></output><small id="comissao-ajuda"></small></div>
@@ -603,6 +612,7 @@ function telaForm(codigo) {
     else if (el.id === 'f-captacao-comissao') el.value = val == null ? '' : String(val).replace('.', ',');
     else el.value = val ?? '';
   });
+  $$('input[name="aceita"]').forEach((el) => { el.checked = (d.aceita || []).includes(el.value); });
   $$('input[name="car"]').forEach((el) => { el.checked = (d.caracteristicas || []).includes(el.value); });
   if (existente && d.status !== 'rascunho' && !STATUS[d.status]) $('#f-status').value = 'rascunho';
 
@@ -644,6 +654,7 @@ function telaForm(codigo) {
       el.closest('.campo')?.classList.remove('campo--erro');
     }
     if (el.name === 'tipo' || el.name === 'negocio') { pintarInicio(); tipoMuda(); }
+    if (el.name === 'aceita') d.aceita = $$('input[name="aceita"]:checked').map((c) => c.value);
     if (el.name === 'car') d.caracteristicas = $$('input[name="car"]:checked').map((c) => c.value);
     if (el.id === 'f-endereco-cep') { const n = el.value.replace(/\D/g, '').slice(0, 8); el.value = n.length > 5 ? n.slice(0, 5) + '-' + n.slice(5) : n; d.endereco.cep = el.value; preencherCep(n); }
     if (el.id === 'f-descricao') contar();
@@ -1094,7 +1105,7 @@ function telaContatos() {
           <div class="ficha__linha"><button type="button" class="btn btn--vinho btn--pequeno" data-salvar-notas>Salvar anotações</button>${admin() ? '<button type="button" class="btn btn--texto btn--perigo btn--pequeno" data-apagar>Apagar atendimento</button>' : ''}</div>`;
       }],
       imoveis: ['Imóveis', () => `${codigos().map((c, k) => { const i = S.imoveis.get(c); const f = i?.fotos?.[0]; const v = i && (i.preco || i.precoLocacao);
-        return `<div class="ficha__imovel">${f ? `<img src="${blobUrl(f.pequena || f.marcada)}" alt="">` : ''}<div><b>${esc(i?.titulo || 'Imóvel fora do cadastro')}</b><span class="item__sub">${esc([c, i?.bairro, v ? moeda(v) : ''].filter(Boolean).join(' · '))}${k === 0 && x.imovel_codigo ? ' · principal' : ''}</span>${i ? `<a href="#/imovel/${encodeURIComponent(c)}">${admin() ? 'Abrir cadastro' : 'Ver imóvel'}</a>` : ''}</div><button type="button" class="icone" data-tirar="${esc(c)}" aria-label="Tirar imóvel ${esc(c)}">${ico('lixo', 17)}</button></div>`; }).join('') || '<p class="coluna__vazia">Nenhum imóvel ligado a este atendimento</p>'}
+        return `<div class="ficha__imovel">${f ? `<img src="${blobUrl(f.pequena || f.marcada)}" alt="">` : ''}<div><b>${esc(i?.titulo || 'Imóvel fora do cadastro')}</b><span class="item__sub">${esc([c, i?.bairro, v ? moeda(v) : ''].filter(Boolean).join(' · '))}${k === 0 && x.imovel_codigo ? ' · principal' : ''}</span>${i ? `<a href="#/ver/${encodeURIComponent(c)}">Ver imóvel</a>` : ''}</div><button type="button" class="icone" data-tirar="${esc(c)}" aria-label="Tirar imóvel ${esc(c)}">${ico('lixo', 17)}</button></div>`; }).join('') || '<p class="coluna__vazia">Nenhum imóvel ligado a este atendimento</p>'}
         <label class="campo"><span>Adicionar imóvel de interesse</span><select data-por-imovel><option value="">Escolha…</option>${[...S.imoveis.values()].filter((i) => !codigos().includes(i.codigo)).map((i) => `<option value="${esc(i.codigo)}">${esc(i.codigo)} · ${esc(i.titulo || 'Sem título')}</option>`).join('')}</select></label>`],
       historico: ['Histórico', () => listaEventos(eventos || [], 'Nada registrado ainda')],
       visitas: ['Visitas', () => listaEventos((eventos || []).filter((e) => e.tipo === 'visita'), 'Nenhuma visita agendada')],
@@ -1372,7 +1383,8 @@ async function abrir() {
 const { telaInicio, abrirArte } = criarInicio({ admin, semDono: () => carteira.semDono(), S, $, $$, esc, ico, moeda, num, reais, toast, blobUrl, carregarLogo, emBranco, abrirImagem, paraBlob, urlNoSite, fone, zapDe, ETAPAS, LIMITE_PARADO, NEGOCIO, SEM_COMODOS, diasParado, hojeLocal, diaBr });
 
 const carteira = criarCarteira({ admin, S, $, esc, ico, toast, quando, fone, zapDe, nomeEquipe, montarNav, opcoesImovel, agora, blobUrl, ORIGEM, ETAPAS, CANAIS });
-const perfis = criarEquipe({ S, $, esc, ico, toast, num, moeda, blobUrl, urlNoSite, abrirArte, sair, STATUS, NEGOCIO });
+const perfis = criarEquipe({ S, $, esc, ico, toast, sair });
+const ficha = criarFicha({ admin, podeEditar, S, $, $$, esc, ico, toast, num, moeda, reais, fone, zapDe, blobUrl, urlNoSite, abrirArte, nomeEquipe, dataHora, STATUS, NEGOCIO, COMERCIAIS, SEM_COMODOS, CARACTERISTICAS });
 
 async function iniciar() {
   const cfg = window.VERTENTE_CONFIG || {};
@@ -1380,7 +1392,13 @@ async function iniciar() {
   S.banco = await criarBanco(cfg);
   if (S.banco.modo === 'teste') $('#faixa-teste').hidden = false;
   montarNav();
-  window.addEventListener('hashchange', () => { scrollTo(0, 0); rota(); });
+  window.addEventListener('hashchange', (e) => {
+    // A ficha abre por cima da lista: ao fechar, volta para onde a pessoa estava, na mesma altura.
+    const antes = new URL(e.oldURL).hash, ver = (h) => h.startsWith('#/ver/');
+    if (ver(location.hash) && !ver(antes)) S.antes = /^#\/(imovel|novo)/.test(antes) ? '' : antes;
+    if (!ver(location.hash) && !ver(antes)) scrollTo(0, 0);
+    rota();
+  });
   window.addEventListener('beforeunload', (e) => { if (S.form?.sujo) { e.preventDefault(); e.returnValue = ''; } });
   // Ao voltar para a aba, busca o que a equipe mudou, sem mexer em formulário aberto.
   document.addEventListener('visibilitychange', async () => {
@@ -1392,7 +1410,7 @@ async function iniciar() {
 }
 // Aba aberta há muito tempo continua com o painel antigo: avisa quando sai versão nova.
 async function vigiarVersao() {
-  const ler = async () => { try { const e = await Promise.all(['app.js', 'inicio.js', 'equipe.js', 'carteira.js'].map(async (n) => { const r = await fetch('/painel/' + n, { method: 'HEAD', cache: 'no-store' }); return r.ok && r.headers.get('etag')?.replace(/^W\//, ''); })); return e.every(Boolean) ? e.join() : null; } catch (e) { return null; } };
+  const ler = async () => { try { const e = await Promise.all(['app.js', 'inicio.js', 'equipe.js', 'carteira.js', 'ficha.js', 'arredores.js'].map(async (n) => { const r = await fetch('/painel/' + n, { method: 'HEAD', cache: 'no-store' }); return r.ok && r.headers.get('etag')?.replace(/^W\//, ''); })); return e.every(Boolean) ? e.join() : null; } catch (e) { return null; } };
   const inicial = await ler(); if (!inicial) return;
   const conferir = async () => {
     if (document.hidden || $('.versao')) return;

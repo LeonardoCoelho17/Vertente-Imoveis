@@ -10,6 +10,7 @@
     "dev": "node scripts/gerar.mjs && node scripts/servir.mjs"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.121.0"
+    "@supabase/supabase-js": "^2.121.0",
+    "leaflet": "^1.9.4"
   }
 }

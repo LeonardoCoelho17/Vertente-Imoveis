@@ -98,7 +98,7 @@ export function criarInicio(ctx) {
 
       <section class="d-sec" id="d-vitrine"><header><div><span class="d-sobre">Vitrine</span><h2>${!ativos ? 'Nenhum imóvel ativo' : vit[0].leads + vit[0].visitas ? 'Os imóveis mais procurados' : 'Imóveis prontos para postar'}</h2><p>Procura dos últimos 90 dias: atendimentos e visitas registrados aqui no painel.</p></div></header>
         ${ativos ? `<div class="d-vitrine">${vit.slice(0, 5).map((v, k) => `<article><button type="button" class="d-story" data-arte="${esc(v.i.codigo)}" aria-label="Criar arte de ${esc(v.i.titulo)}">${capaDe(v.i) ? `<img src="${capaDe(v.i)}" alt="" loading="lazy">` : ''}${v.leads + v.visitas ? `<b>${k + 1}º</b>` : ''}<div><i>${esc(NEGOCIO[v.i.negocio])}</i><strong>${esc(v.i.titulo)}</strong><span>${esc(v.i.bairro)}</span><em>${esc(precoTexto(v.i))}</em></div></button>
-            <p>${plural(v.leads, 'atendimento', 'atendimentos')} · ${plural(v.visitas, 'visita', 'visitas')}</p><div class="d-story__acoes"><button type="button" class="btn btn--vinho btn--pequeno" data-arte="${esc(v.i.codigo)}">Criar arte</button><a class="btn btn--texto btn--pequeno" href="#/imovel/${encodeURIComponent(v.i.codigo)}">Imóvel</a></div></article>`).join('')}</div>` : '<p class="d-nota">Quando um imóvel ficar Ativo, ele aparece aqui com a arte pronta.</p>'}</section>
+            <p>${plural(v.leads, 'atendimento', 'atendimentos')} · ${plural(v.visitas, 'visita', 'visitas')}</p><div class="d-story__acoes"><button type="button" class="btn btn--vinho btn--pequeno" data-arte="${esc(v.i.codigo)}">Criar arte</button><a class="btn btn--texto btn--pequeno" href="#/ver/${encodeURIComponent(v.i.codigo)}">Imóvel</a></div></article>`).join('')}</div>` : '<p class="d-nota">Quando um imóvel ficar Ativo, ele aparece aqui com a arte pronta.</p>'}</section>
 
       <section class="d-sec" id="d-resultado"><header><div><span class="d-sobre">Resultado · ${esc(periodo)}</span><h2>Do contato ao fechamento</h2></div>${seletor(periodo, atual)}</header>
         <div class="d-numeros">${[['recebidos', 'Atendimentos recebidos'], ['visitas', 'Visitas'], ['propostas', 'Propostas'], ['fechados', 'Fechados']].map(([k, t]) => `<div class="cartao"><span>${t}</span><strong>${agoraN[k]}</strong><small>${V.modo === 'mes' ? 'Mês anterior' : 'Ano anterior'}: ${antesN[k]}</small></div>`).join('')}</div>
@@ -163,7 +163,7 @@ export function criarInicio(ctx) {
       catch (e) { if (v === vez) toast('Não foi possível montar a arte: ' + e.message, 5000); }
     };
     try { $('[data-enviar]', j).hidden = !navigator.canShare?.({ files: [new File(['x'], 'x.jpg', { type: 'image/jpeg' })] }); } catch (e) { /* sem compartilhar */ }
-    j.onclose = () => { S.ocupado = false; vez++; };
+    j.onclose = () => { S.ocupado = !!$('#ficha-imovel')?.open; vez++; };
     j.onchange = (e) => { if (e.target.id === 'arte-valor') { valor = e.target.checked; redesenhar(); } };
     j.onclick = async (e) => {
       const b = e.target.closest('button'); if (!b) return;

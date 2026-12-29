@@ -1,5 +1,5 @@
-// Telas ligadas a perfis: equipe (administrador), imóvel só para consulta (corretor) e troca de senha.
-export function criarEquipe({ S, $, esc, ico, toast, num, moeda, blobUrl, urlNoSite, abrirArte, sair, STATUS, NEGOCIO }) {
+// Telas ligadas a perfis: equipe (administrador) e troca de senha.
+export function criarEquipe({ S, $, esc, ico, toast, sair }) {
   const PAPEL = { admin: 'Administrador', corretor: 'Corretor' };
   function mostrarSenha(r, titulo) {
     const j = $('#janela-senha'); const texto = `Painel Vertente: ${location.origin}/painel/\nE-mail: ${r.email}\nSenha: ${r.senha}\nPara trocar a senha, use "Minha conta".`;
@@ -45,23 +45,6 @@ export function criarEquipe({ S, $, esc, ico, toast, num, moeda, blobUrl, urlNoS
       catch (err) { toast(err.message, 5000); } finally { b.disabled = false; }
     };
   }
-  function telaImovel(codigo) {
-    const i = S.imoveis.get(codigo), v = $('#vista'); const voltar = `<a class="btn btn--texto btn--pequeno" href="#/imoveis">${ico('esq', 18)} Imóveis</a>`;
-    if (!i) { v.innerHTML = `<div class="topo-mobile">Vertente</div>${voltar}<div class="cartao vazio"><h2>Imóvel não disponível</h2><p>Ele pode ter saído da carteira.</p></div>`; return; }
-    const e = i.endereco || {}; const m2 = (n) => n ? `${num(n)} m²` : ''; const fotos = (i.fotos || []).filter((f) => f.marcada); const noSite = i.status === 'ativo' && i.publicar?.site;
-    const dados = [['Venda', i.negocio !== 'locacao' && i.preco ? moeda(i.preco) : ''], ['Aluguel', i.negocio !== 'venda' && i.precoLocacao ? `${moeda(i.precoLocacao)}/mês` : ''], ['Condomínio', i.condominio ? moeda(i.condominio) : ''], ['IPTU', i.iptu ? `${moeda(i.iptu)}${i.iptuPeriodo ? ` (${i.iptuPeriodo})` : ''}` : ''], ['Quartos', i.quartos], ['Suítes', i.suites], ['Banheiros', i.banheiros], ['Vagas', i.vagas], ['Área privativa', m2(i.area)], ['Área total', m2(i.areaTotal)]].filter(([, x]) => x);
-    const endereco = [[e.rua, e.numero].filter(Boolean).join(', '), e.complemento, e.condominioNome, i.bairro, `${e.cidade || 'Teresópolis'} - ${e.uf || 'RJ'}`, e.cep].filter(Boolean).join(' · ');
-    v.innerHTML = `<div class="topo-mobile">Vertente</div>${voltar}<header class="cabeca"><div><h1>${esc(i.titulo || 'Imóvel')}</h1><p>Cód. ${esc(i.codigo)} · ${esc(i.tipo || '')} · ${esc(NEGOCIO[i.negocio] || '')} · ${esc(STATUS[i.status] || i.status)}</p></div>
-      <div class="ficha__linha">${fotos.length ? '<button type="button" class="btn btn--vinho" data-arte>Criar arte</button>' : ''}${noSite ? `<a class="btn btn--contorno" href="${esc(urlNoSite(i))}" target="_blank" rel="noopener">Ver no site</a><button type="button" class="btn btn--contorno" data-link>Copiar link</button>` : ''}</div></header>
-      <div class="ver__fotos">${fotos.map((f, k) => `<img src="${blobUrl(f.marcada)}" alt="Foto ${k + 1}" loading="lazy">`).join('') || '<p class="ajuda">Sem fotos.</p>'}</div>
-      <div class="duas-colunas"><section class="cartao bloco"><h2>Dados</h2><dl class="lead__dados">${dados.map(([k, x]) => `<div><dt>${k}</dt><dd>${esc(x)}</dd></div>`).join('')}</dl></section>
-      <section class="cartao bloco"><h2>Endereço</h2><p class="ajuda">Uso interno, para as visitas. Não envie sem combinar.</p><p>${esc(endereco)}</p></section></div>
-      ${i.descricao ? `<section class="cartao bloco"><h2>Descrição</h2><p class="ver__texto">${esc(i.descricao)}</p></section>` : ''}<dialog class="janela janela--arte" id="janela-arte"></dialog>`;
-    v.onclick = async (ev) => {
-      if (ev.target.closest('[data-arte]')) abrirArte(codigo);
-      if (ev.target.closest('[data-link]')) try { await navigator.clipboard.writeText(urlNoSite(i)); toast('Link copiado.'); } catch (err) { toast(urlNoSite(i), 6000); }
-    };
-  }
   function telaConta() {
     const v = $('#vista');
     v.innerHTML = `<div class="topo-mobile">Vertente</div><header class="cabeca"><div><h1>Minha conta</h1><p>Troque a senha do seu acesso ao painel.</p></div><button type="button" class="btn btn--contorno" id="conta-sair">${ico('sair', 18)} Sair do painel</button></header>
@@ -72,5 +55,5 @@ export function criarEquipe({ S, $, esc, ico, toast, num, moeda, blobUrl, urlNoS
       b.disabled = true; try { await S.banco.trocarSenha(f.a.value); f.reset(); toast('Senha trocada.'); } catch (err) { toast(err.message, 5000); } finally { b.disabled = false; }
     });
   }
-  return { telaEquipe, telaImovel, telaConta };
+  return { telaEquipe, telaConta };
 }

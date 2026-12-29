@@ -42,18 +42,20 @@ export async function criarBanco({ url, chave }) {
     async sair() { await sb.auth.signOut({ scope: 'local' }); },
 
     async carregar() {
-      const [linhas, conf, ends, codigos] = await Promise.all([
+      const [linhas, conf, ends, codigos, caps] = await Promise.all([
         todas(() => sb.from('imoveis').select('codigo,status,dados,criado_em,atualizado_em,criado_por,imoveis_privado(endereco,proprietario,captacao)').order('codigo')),
         sb.from('config').select('chave,valor').then(ok),
         // O corretor não lê a tabela reservada: recebe só o endereço.
         papel === 'admin' ? [] : todas(() => sb.rpc('enderecos_equipe').order('codigo')),
-        papel === 'admin' ? [] : sb.rpc('codigos_em_uso').then(ok)
+        papel === 'admin' ? [] : sb.rpc('codigos_em_uso').then(ok),
+        papel === 'admin' ? [] : todas(() => sb.rpc('captadores_equipe').order('codigo'))
       ]);
-      const endereco = new Map(ends.map((e) => [e.codigo, { endereco: e.endereco }]));
+      const endereco = new Map(ends.map((e) => [e.codigo, { endereco: e.endereco, captacao: { captador: caps.find((c) => c.codigo === e.codigo)?.captador || '' } }]));
       const config = Object.fromEntries(conf.map((c) => [c.chave, c.valor]));
       const imoveis = linhas.map((l) => ({ ...l.dados, ...(l.imoveis_privado || endereco.get(l.codigo) || {}), codigo: l.codigo, status: l.status, criadoEm: l.criado_em, atualizadoEm: l.atualizado_em, criadoPor: l.criado_por }));
       return { imoveis, config, codigos };
     },
+    async historico(codigo) { return ok(await sb.from('imovel_historico').select('criado_em,autor,tipo,campos').eq('codigo', codigo).order('id', { ascending: false }).limit(100)); },
     async salvarImovel(imovel, base, forcar = false) { return ok(await sb.rpc('salvar_imovel', { p_imovel: imovel, p_base: base, p_forcar: forcar })); },
     async excluirImovel(codigo) { ok(await sb.from('imoveis').delete().eq('codigo', codigo)); },
     async salvarConfig(chave, valor) { ok(await sb.from('config').upsert({ chave, valor })); },

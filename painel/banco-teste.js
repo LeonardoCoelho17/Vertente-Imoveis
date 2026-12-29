@@ -34,6 +34,7 @@ export async function criarBanco() {
       await gravar('imoveis', imovel.codigo, { ...imovel, criadoEm: atual?.criadoEm || em, atualizadoEm: em });
       return em;
     },
+    async historico() { return []; },
     excluirImovel: (c) => apagar('imoveis', c),
     salvarConfig: (c, v) => gravar('config', c, v),
     async leads() { return (await todos('leads')).sort((a, z) => z.criado_em.localeCompare(a.criado_em)); },
