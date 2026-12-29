@@ -176,7 +176,7 @@ const erroAsset = (e) => e?.message || 'Falha ao enviar a foto.';
 const ROTAS = [
   ['#/imoveis', 'Imóveis', 'casa'],
   ['#/novo', 'Novo imóvel', 'mais'],
-  ['#/contatos', 'Contatos', 'contato'],
+  ['#/contatos', 'Atendimentos', 'contato'],
   ['#/publicar', 'Publicar', 'enviar'],
   ['#/config', 'Configurações', 'engrenagem']
 ];
@@ -195,6 +195,7 @@ async function rota() {
     await descartarUploads();
   }
   if (!h.startsWith('#/imovel/') && h !== '#/novo') S.form = null;
+  S.ocupado = false;
   const v = $('#vista');
   v.oninput = null;
   if (!S.carregado) return;
@@ -345,13 +346,14 @@ function telaForm(codigo) {
     <div class="form-layout">
       <nav class="secoes" aria-label="Seções">${secoes.map(([id, t]) => `<a href="#" data-ir="${id}">${t}<span class="n" data-n="${id}"></span></a>`).join('')}</nav>
       <form id="form" novalidate>
-        <section class="cartao bloco" id="s-basico"><h2>Dados principais</h2><p class="ajuda">O código aparece no site e nos portais. Use o mesmo do contrato de captação.</p>
+        <section class="cartao bloco" id="s-basico"><h2>Dados principais</h2><p class="ajuda">O código é criado sozinho e aparece no site e nos portais. Digite o CEP para preencher o endereço.</p>
           <div class="grade">
-            ${campo('codigo', 'Código', { cls: 'c3', attrs: existente ? 'readonly' : 'required maxlength="20"', ajuda: existente ? 'Não muda depois de salvo.' : 'Letras e números.' })}
+            ${campo('codigo', 'Código', { cls: 'c3', attrs: existente ? 'readonly' : 'required maxlength="20"', ajuda: existente ? 'Não muda depois de salvo.' : 'Automático. Só mude se quiser.' })}
             ${campo('status', 'Status', { cls: 'c3', opcoes: Object.entries(STATUS) })}
             ${campo('negocio', 'Negócio', { cls: 'c3', opcoes: Object.entries(NEGOCIO) })}
             ${campo('tipo', 'Tipo', { cls: 'c3', opcoes: Object.keys(TIPOS) })}
-            ${campo('bairro', 'Bairro', { cls: 'c6', attrs: 'list="bairros" required', ph: 'Ex.: Carlos Guinle' })}
+            ${campo('endereco.cep', 'CEP', { cls: 'c3', attrs: 'inputmode="numeric" maxlength="9"', ph: '25960-000', ajuda: 'Preenche rua, bairro e cidade.' })}
+            ${campo('bairro', 'Bairro', { cls: 'c3', attrs: 'list="bairros" required', ph: 'Ex.: Carlos Guinle' })}
             ${campo('endereco.condominioNome', 'Nome do condomínio', { cls: 'c6', opcional: true })}
           </div></section>
 
@@ -401,9 +403,8 @@ function telaForm(codigo) {
 
         <section class="cartao bloco" id="s-local"><h2>Endereço</h2><p class="ajuda">O endereço completo fica só aqui. No site e nos portais aparece o que você escolher abaixo.</p>
           <div class="grade">
-            ${campo('endereco.cep', 'CEP', { cls: 'c3', attrs: 'inputmode="numeric" maxlength="9"', ph: '25960-000' })}
-            ${campo('endereco.rua', 'Rua', { cls: 'c6' })}
-            ${campo('endereco.numero', 'Número', { cls: 'c3' })}
+            ${campo('endereco.rua', 'Rua', { cls: 'c8' })}
+            ${campo('endereco.numero', 'Número', { cls: 'c4' })}
             ${campo('endereco.complemento', 'Complemento', { cls: 'c4', opcional: true })}
             ${campo('endereco.cidade', 'Cidade', { cls: 'c4' })}
             ${campo('endereco.uf', 'UF', { cls: 'c2', attrs: 'maxlength="2"' })}
@@ -453,6 +454,26 @@ function telaForm(codigo) {
   if (existente && d.status !== 'rascunho' && !STATUS[d.status]) $('#f-status').value = 'rascunho';
 
   const form = $('#form');
+  // Endereço pelo CEP. O serviço recebe só o CEP. Rua e bairro digitados à mão não são trocados.
+  const doCep = {}; let ultimoCep = '';
+  async function preencherCep(n) {
+    if (n === ultimoCep) return; ultimoCep = n;
+    const aviso = $('#f-endereco-cep').closest('.campo').querySelector('small');
+    if (n.length < 8) { aviso.textContent = 'Preenche rua, bairro e cidade.'; return; }
+    aviso.textContent = 'Buscando…';
+    let r;
+    try { const q = await fetch(`https://viacep.com.br/ws/${n}/json/`, { signal: AbortSignal.timeout(8000) }); if (!q.ok) throw 0; r = await q.json(); } catch (e) { r = null; }
+    if (ultimoCep !== n || !aviso.isConnected) return;
+    if (!r || r.erro) { aviso.textContent = r ? 'CEP não encontrado. Confira ou preencha à mão.' : 'Busca fora do ar. Preencha à mão.'; if (!r) ultimoCep = ''; return; }
+    const por = (nome, valor, sempre) => {
+      const atual = String(obter(d, nome) || '').trim();
+      if (!valor || (!sempre && atual && atual !== doCep[nome])) return;
+      doCep[nome] = valor; definir(d, nome, valor); const el = $('#f-' + nome.replace(/\./g, '-')); el.value = valor; el.closest('.campo').classList.remove('campo--erro');
+    };
+    por('endereco.rua', r.logradouro); por('bairro', r.bairro); por('endereco.cidade', r.localidade, true); por('endereco.uf', r.uf, true);
+    aviso.textContent = r.bairro && r.logradouro ? 'Endereço encontrado. Confira o bairro.' : 'CEP geral: complete o que faltou.';
+    marcarSujo();
+  }
   const marcarSujo = () => { S.form.sujo = true; $('#estado').textContent = 'Alterações não salvas'; atualizarPend(); };
   form.addEventListener('input', (e) => {
     const el = e.target;
@@ -463,7 +484,7 @@ function telaForm(codigo) {
       el.closest('.campo')?.classList.remove('campo--erro');
     }
     if (el.name === 'car') d.caracteristicas = $$('input[name="car"]:checked').map((c) => c.value);
-    if (el.id === 'f-endereco-cep') { const n = el.value.replace(/\D/g, '').slice(0, 8); el.value = n.length > 5 ? n.slice(0, 5) + '-' + n.slice(5) : n; d.endereco.cep = el.value; }
+    if (el.id === 'f-endereco-cep') { const n = el.value.replace(/\D/g, '').slice(0, 8); el.value = n.length > 5 ? n.slice(0, 5) + '-' + n.slice(5) : n; d.endereco.cep = el.value; preencherCep(n); }
     if (el.id === 'f-descricao') contar();
     marcarSujo();
   });
@@ -574,7 +595,10 @@ function telaForm(codigo) {
       try { await S.banco.salvarImovel(salvar, S.form.base); }
       catch (err) {
         if (err.code !== 'conflito') throw err;
-        if (!existente) throw new Error('Já existe um imóvel com esse código, salvo por outra pessoa.');
+        if (!existente) {
+          await recarregar().catch(() => {}); d.codigo = proximoCodigo(); $('#f-codigo').value = d.codigo;
+          throw new Error(`Outra pessoa acabou de usar esse código. Troquei para ${d.codigo}: salve de novo.`);
+        }
         if (!confirm('Outra pessoa salvou este imóvel enquanto você editava. Substituir a versão dela pela sua?')) throw new Error('Não salvo: a versão da outra pessoa foi mantida.');
         await S.banco.salvarImovel(salvar, null, true);
       }
@@ -670,60 +694,141 @@ function telaPublicar() {
   });
 }
 
-// ---------------------------------------------------------------- tela: contatos e visitas
-const ORIGEM = { visita: 'Visita', contato: 'Fale conosco', anuncie: 'Quer anunciar' };
-const SITUACAO = { novo: 'Novo', atendimento: 'Em atendimento', concluido: 'Concluído', descartado: 'Descartado' };
-const ROTULOS = { modo: 'Visita', data: 'Data preferida', periodo: 'Período', assunto: 'Assunto', mensagem: 'Mensagem', preferencia: 'Prefere contato por', finalidade: 'Deseja', tipo: 'Tipo', bairro: 'Bairro', area: 'Área (m²)', quartos: 'Quartos', suites: 'Suítes', vagas: 'Vagas', valor: 'Valor pretendido', descricao: 'Descrição' };
-const filtroLeads = { situacao: 'abertos', origem: '' };
+// ---------------------------------------------------------------- tela: atendimentos (kanban)
+const ORIGEM = { visita: 'Pediu visita', contato: 'Fale conosco', anuncie: 'Quer anunciar', manual: 'Cadastrado pela equipe' };
+const ETAPAS = { novo: 'Novo', atendimento: 'Em contato', visita: 'Visita', proposta: 'Proposta', concluido: 'Fechado', descartado: 'Perdido' };
+const CANAIS = ['WhatsApp', 'Ligação', 'Portal (ZAP, VivaReal, OLX)', 'Instagram', 'Indicação', 'Placa', 'Outro'];
+const ROTULOS = { canal: 'Chegou por', modo: 'Visita', data: 'Data preferida', periodo: 'Período', assunto: 'Assunto', mensagem: 'Mensagem', preferencia: 'Prefere contato por', finalidade: 'Deseja', tipo: 'Tipo', bairro: 'Bairro', area: 'Área (m²)', quartos: 'Quartos', suites: 'Suítes', vagas: 'Vagas', valor: 'Valor pretendido', descricao: 'Descrição' };
+// Dias sem movimentação até o cartão ganhar alerta. Fechado e Perdido não têm alerta.
+const LIMITE_PARADO = { novo: 1, atendimento: 3, visita: 3, proposta: 3 };
+const filtroLeads = { busca: '', origem: '', perdidos: false };
 const fone = (t) => t.replace(/^(\d{2})(\d{4,5})(\d{4})$/, '($1) $2-$3');
+const zapDe = (t) => t.length <= 11 ? '55' + t : t;
 const valorLead = (k, v) => k === 'data' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v.split('-').reverse().join('/') : k === 'modo' ? (v === 'video' ? 'Por vídeo' : 'Presencial') : v;
+const diasParado = (x) => Math.floor((Date.now() - new Date(x.movido_em || x.criado_em)) / 864e5);
+const opcoesEtapa = (atual) => Object.entries(ETAPAS).map(([k, t]) => `<option value="${k}" ${k === atual ? 'selected' : ''}>${t}</option>`).join('');
+const opcoesImovel = (atual) => `<option value="">Nenhum</option>${atual && !S.imoveis.has(atual) ? `<option selected value="${esc(atual)}">${esc(atual)} (fora do cadastro)</option>` : ''}${[...S.imoveis.values()].map((i) => `<option value="${esc(i.codigo)}" ${i.codigo === atual ? 'selected' : ''}>${esc(i.codigo)} · ${esc(i.titulo || 'Sem título')}</option>`).join('')}`;
+
+function cartaoLead(x) {
+  const i = S.imoveis.get(x.imovel_codigo); const capa = i?.fotos?.[0];
+  const preco = i && (i.preco || i.precoLocacao); const d = diasParado(x); const parado = d >= LIMITE_PARADO[x.situacao];
+  return `<article class="cartao kcard ${parado ? 'kcard--parado' : ''}" draggable="true" data-id="${esc(x.id)}">
+    <button type="button" class="kcard__nome" data-abrir>${esc(x.nome)}</button>
+    <span class="item__sub">${esc(x.dados?.canal || ORIGEM[x.origem] || x.origem)} · ${esc(quando(x.criado_em))}</span>
+    ${x.imovel_codigo ? `<div class="kcard__imovel">${capa ? `<img src="${blobUrl(capa.pequena || capa.marcada)}" alt="" draggable="false" loading="lazy">` : ''}<div><b>${esc(i?.titulo || 'Imóvel ' + x.imovel_codigo)}</b><span>${esc(x.imovel_codigo)}${preco ? ' · ' + moeda(preco) : ''}</span></div></div>` : ''}
+    ${x.anotacoes ? `<p class="kcard__nota">${esc(x.anotacoes)}</p>` : ''}
+    ${parado ? `<p class="kcard__alerta">${ico('alerta', 15)} ${d === 1 ? '1 dia' : `${d} dias`} sem movimentação</p>` : ''}
+    <div class="kcard__pe"><a href="https://wa.me/${esc(zapDe(x.telefone))}" target="_blank" rel="noopener" draggable="false">${esc(fone(x.telefone))}</a>
+      <select data-mover aria-label="Etapa de ${esc(x.nome)}">${opcoesEtapa(x.situacao)}</select></div>
+  </article>`;
+}
 
 function telaContatos() {
   $('#vista').innerHTML = `
     <div class="topo-mobile">Vertente</div>
-    <header class="cabeca"><div><h1>Contatos</h1><p>Pedidos de visita, mensagens e proprietários que chegaram pelo site.</p></div>
-      <div class="cabeca__acoes"><button class="btn btn--contorno" id="atualizar">Atualizar</button></div></header>
+    <header class="cabeca"><div><h1>Atendimentos</h1><p>Arraste o cartão ou use a lista dele para mudar de etapa. Clique no nome para ver tudo e anotar.</p></div>
+      <div class="cabeca__acoes"><button class="btn btn--contorno" id="atualizar">Atualizar</button><button class="btn btn--vinho" id="novo-lead">${ico('mais', 18)} Novo atendimento</button></div></header>
     <div class="filtros">
-      <select class="campo-linha" id="l-sit" aria-label="Situação"><option value="abertos">Em aberto</option><option value="">Todos</option>${Object.entries(SITUACAO).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select>
+      <input type="search" class="campo-linha" id="l-busca" placeholder="Nome, telefone ou código do imóvel" aria-label="Buscar atendimento" value="${esc(filtroLeads.busca)}">
       <select class="campo-linha" id="l-ori" aria-label="Origem"><option value="">Todas as origens</option>${Object.entries(ORIGEM).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select>
+      <label class="marcar"><input type="checkbox" id="l-perdidos" ${filtroLeads.perdidos ? 'checked' : ''}> Mostrar perdidos</label>
     </div>
-    <div id="leads"></div>`;
-  $('#l-sit').value = filtroLeads.situacao; $('#l-ori').value = filtroLeads.origem;
+    <div class="kanban" id="leads"></div>
+    <dialog class="janela" id="janela-lead"></dialog>`;
+  $('#l-ori').value = filtroLeads.origem;
+  const quadro = $('#leads'), janela = $('#janela-lead');
   const pintar = () => {
+    const b = filtroLeads.busca.trim().toLowerCase(); const dig = b.replace(/\D/g, '');
     const l = S.leads.filter((x) => (!filtroLeads.origem || x.origem === filtroLeads.origem) &&
-      (!filtroLeads.situacao || (filtroLeads.situacao === 'abertos' ? ['novo', 'atendimento'].includes(x.situacao) : x.situacao === filtroLeads.situacao)));
-    $('#leads').innerHTML = l.length ? l.map((x) => {
-      const zap = x.telefone.length <= 11 ? '55' + x.telefone : x.telefone;
-      return `<article class="cartao lead" data-id="${esc(x.id)}">
-        <div class="lead__topo"><div><strong>${esc(x.nome)}</strong><span class="item__sub">${esc(ORIGEM[x.origem] || x.origem)} · ${esc(new Date(x.criado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }))}</span></div>
-          <select class="campo-linha" data-sit aria-label="Situação de ${esc(x.nome)}">${Object.entries(SITUACAO).map(([k, t]) => `<option value="${k}" ${k === x.situacao ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
-        <dl class="lead__dados">
-          <div><dt>Telefone</dt><dd><a href="tel:+${esc(zap)}">${esc(fone(x.telefone))}</a></dd></div>
-          ${x.email ? `<div><dt>E-mail</dt><dd><a href="mailto:${esc(x.email)}">${esc(x.email)}</a></dd></div>` : ''}
-          ${x.imovel_codigo ? `<div><dt>Imóvel</dt><dd>${S.imoveis.has(x.imovel_codigo) ? `<a href="#/imovel/${encodeURIComponent(x.imovel_codigo)}">${esc(x.imovel_codigo)}</a>` : esc(x.imovel_codigo)}</dd></div>` : ''}
-          ${Object.entries(ROTULOS).filter(([k]) => x.dados?.[k]).map(([k, r]) => `<div><dt>${r}</dt><dd>${esc(valorLead(k, String(x.dados[k])))}</dd></div>`).join('')}
-        </dl>
-        <label class="campo"><span>Anotações da equipe</span><input data-nota maxlength="1000" value="${esc(x.anotacoes)}"></label>
-        <div class="lead__acoes"><a class="btn btn--vinho btn--pequeno" href="https://wa.me/${esc(zap)}" target="_blank" rel="noopener">Chamar no WhatsApp</a><button type="button" class="btn btn--texto btn--perigo btn--pequeno" data-apagar>Apagar</button></div>
-      </article>`;
-    }).join('') : `<div class="cartao vazio">${ico('contato', 36)}<h2>Nenhum contato aqui</h2><p>${S.leads.length ? 'Mude os filtros para ver os outros.' : 'Os pedidos feitos no site aparecem nesta tela.'}</p></div>`;
+      (!b || x.nome.toLowerCase().includes(b) || x.imovel_codigo.toLowerCase().includes(b) || (dig.length > 2 && x.telefone.includes(dig))));
+    const topo = quadro.scrollLeft;
+    quadro.innerHTML = Object.entries(ETAPAS).filter(([k]) => k !== 'descartado' || filtroLeads.perdidos).map(([k, t]) => {
+      const c = l.filter((x) => x.situacao === k).sort((a, z) => (z.movido_em || z.criado_em).localeCompare(a.movido_em || a.criado_em));
+      const soma = c.reduce((s, x) => s + (Number(S.imoveis.get(x.imovel_codigo)?.preco) || 0), 0);
+      return `<section class="coluna coluna--${k}" data-etapa="${k}" aria-label="${t}"><header><h2>${t}</h2><b>${c.length}</b>${soma ? `<span>${moeda(soma)} em imóveis à venda</span>` : ''}</header>
+        <div class="coluna__lista">${c.map(cartaoLead).join('') || '<p class="coluna__vazia">Nenhum atendimento aqui</p>'}</div></section>`;
+    }).join('');
+    quadro.scrollLeft = topo;
   };
-  pintar();
-  $('#l-sit').addEventListener('change', (e) => { filtroLeads.situacao = e.target.value; pintar(); });
-  $('#l-ori').addEventListener('change', (e) => { filtroLeads.origem = e.target.value; pintar(); });
-  $('#atualizar').addEventListener('click', async () => { try { await recarregarLeads(); pintar(); toast('Lista atualizada.'); } catch (e) { toast(e.message); } });
   const doCartao = (el) => S.leads.find((x) => String(x.id) === el.closest('[data-id]').dataset.id);
-  $('#leads').addEventListener('change', async (e) => {
-    const x = doCartao(e.target);
-    const campos = 'sit' in e.target.dataset ? { situacao: e.target.value } : { anotacoes: e.target.value.trim() };
-    try { await S.banco.atualizarLead(x.id, campos); Object.assign(x, campos); montarNav(); toast('Salvo.'); if (campos.situacao) pintar(); }
-    catch (err) { toast(err.message); pintar(); }
+  const gravar = async (x, campos) => {
+    try {
+      await S.banco.atualizarLead(x.id, campos);
+      if ((campos.situacao ?? x.situacao) !== x.situacao || (campos.anotacoes ?? x.anotacoes) !== x.anotacoes) x.movido_em = agora();
+      Object.assign(x, campos); montarNav(); pintar(); return true;
+    } catch (err) { toast(err.message); pintar(); return false; }
+  };
+  const mover = async (x, etapa) => { if (x && x.situacao !== etapa && await gravar(x, { situacao: etapa })) toast(`${x.nome}: ${ETAPAS[etapa]}.`); };
+  pintar();
+  $('#l-busca').addEventListener('input', (e) => { filtroLeads.busca = e.target.value; pintar(); });
+  $('#l-ori').addEventListener('change', (e) => { filtroLeads.origem = e.target.value; pintar(); });
+  $('#l-perdidos').addEventListener('change', (e) => { filtroLeads.perdidos = e.target.checked; pintar(); });
+  $('#atualizar').addEventListener('click', async () => { try { await recarregarLeads(); pintar(); toast('Atendimentos atualizados.'); } catch (e) { toast(e.message); } });
+
+  // Arrastar (computador). No celular e no teclado, a etapa muda pela lista do cartão.
+  let arrastado = null;
+  const limpar = () => $$('.coluna--alvo', quadro).forEach((c) => c.classList.remove('coluna--alvo'));
+  quadro.addEventListener('dragstart', (e) => {
+    const c = e.target.closest?.('.kcard'); if (!c) return;
+    arrastado = doCartao(c); S.ocupado = true; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', arrastado.nome);
+    c.classList.add('kcard--arrastado');
   });
-  $('#leads').addEventListener('click', async (e) => {
-    if (!e.target.closest('[data-apagar]')) return;
-    const x = doCartao(e.target);
-    if (!confirm(`Apagar o contato de ${x.nome}? Isso não pode ser desfeito.`)) return;
-    try { await S.banco.excluirLead(x.id); S.leads = S.leads.filter((y) => y !== x); montarNav(); pintar(); } catch (err) { toast(err.message); }
+  quadro.addEventListener('dragover', (e) => { const c = e.target.closest('.coluna'); if (!arrastado || !c) return; e.preventDefault(); if (!c.classList.contains('coluna--alvo')) { limpar(); c.classList.add('coluna--alvo'); } });
+  quadro.addEventListener('drop', (e) => { const c = e.target.closest('.coluna'); if (!arrastado || !c) return; e.preventDefault(); mover(arrastado, c.dataset.etapa); });
+  quadro.addEventListener('dragend', () => { arrastado = null; S.ocupado = false; limpar(); $$('.kcard--arrastado', quadro).forEach((c) => c.classList.remove('kcard--arrastado')); });
+  quadro.addEventListener('change', (e) => { if (e.target.matches('[data-mover]')) mover(doCartao(e.target), e.target.value); });
+  quadro.addEventListener('click', (e) => { if (e.target.closest('[data-abrir]')) abrir(doCartao(e.target)); });
+
+  // Janela: detalhes ou cadastro novo
+  let sujo = false;
+  const fechar = () => { if (!sujo || confirm('Sair sem salvar?')) { sujo = false; janela.close(); } };
+  janela.addEventListener('cancel', (e) => { e.preventDefault(); fechar(); });
+  janela.addEventListener('close', () => { S.ocupado = false; });
+  janela.addEventListener('input', () => { sujo = true; });
+  const mostrar = (html) => {
+    janela.innerHTML = html; sujo = false; S.ocupado = true; janela.showModal();
+    $('[data-fechar]', janela).addEventListener('click', fechar);
+  };
+  const abrir = (x) => {
+    mostrar(`<form class="janela__corpo"><header><div><h2>${esc(x.nome)}</h2><span class="item__sub">${esc(ORIGEM[x.origem] || x.origem)} · ${esc(new Date(x.criado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }))}</span></div><button type="button" class="btn btn--texto btn--pequeno" data-fechar>Fechar</button></header>
+      <dl class="lead__dados">
+        <div><dt>Telefone</dt><dd><a href="tel:+${esc(zapDe(x.telefone))}">${esc(fone(x.telefone))}</a></dd></div>
+        ${x.email ? `<div><dt>E-mail</dt><dd><a href="mailto:${esc(x.email)}">${esc(x.email)}</a></dd></div>` : ''}
+        ${Object.entries(ROTULOS).filter(([k]) => x.dados?.[k]).map(([k, r]) => `<div><dt>${r}</dt><dd>${esc(valorLead(k, String(x.dados[k])))}</dd></div>`).join('')}
+      </dl>
+      <label class="campo"><span>Etapa</span><select name="situacao">${opcoesEtapa(x.situacao)}</select></label>
+      <label class="campo"><span>Imóvel de interesse</span><select name="imovel_codigo">${opcoesImovel(x.imovel_codigo)}</select></label>
+      <label class="campo"><span>Anotações da equipe</span><textarea name="anotacoes" maxlength="4000" rows="5">${esc(x.anotacoes)}</textarea></label>
+      <footer><button type="button" class="btn btn--texto btn--perigo btn--pequeno" data-apagar>Apagar</button><a class="btn btn--contorno" href="https://wa.me/${esc(zapDe(x.telefone))}" target="_blank" rel="noopener">WhatsApp</a><button class="btn btn--vinho">Salvar</button></footer></form>`);
+    $('form', janela).addEventListener('submit', async (e) => {
+      e.preventDefault(); const f = new FormData(e.target); const b = e.submitter; if (b) b.disabled = true;
+      if (await gravar(x, { situacao: f.get('situacao'), imovel_codigo: f.get('imovel_codigo'), anotacoes: f.get('anotacoes').trim() })) { sujo = false; janela.close(); toast('Salvo.'); } else if (b) b.disabled = false;
+    });
+    $('[data-apagar]', janela).addEventListener('click', async () => {
+      if (!confirm(`Apagar o atendimento de ${x.nome}? Isso não pode ser desfeito.`)) return;
+      try { await S.banco.excluirLead(x.id); S.leads = S.leads.filter((y) => y !== x); montarNav(); pintar(); sujo = false; janela.close(); } catch (err) { toast(err.message); }
+    });
+  };
+  $('#novo-lead').addEventListener('click', () => {
+    mostrar(`<form class="janela__corpo"><header><h2>Novo atendimento</h2><button type="button" class="btn btn--texto btn--pequeno" data-fechar>Fechar</button></header>
+      <label class="campo"><span>Nome</span><input name="nome" required maxlength="120" autocomplete="off"></label>
+      <label class="campo"><span>WhatsApp ou telefone, com DDD</span><input name="telefone" type="tel" required placeholder="(21) 99999-9999" autocomplete="off"></label>
+      <label class="campo"><span>E-mail <em>(opcional)</em></span><input name="email" type="email" maxlength="160" autocomplete="off"></label>
+      <label class="campo"><span>Chegou por</span><select name="canal">${CANAIS.map((c) => `<option>${c}</option>`).join('')}</select></label>
+      <label class="campo"><span>Imóvel de interesse</span><select name="imovel_codigo">${opcoesImovel('')}</select></label>
+      <label class="campo"><span>Etapa</span><select name="situacao">${opcoesEtapa('atendimento')}</select></label>
+      <label class="campo"><span>Anotações da equipe</span><textarea name="anotacoes" maxlength="4000" rows="4"></textarea></label>
+      <footer><button class="btn btn--vinho">Cadastrar</button></footer></form>`);
+    $('form', janela).addEventListener('submit', async (e) => {
+      e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); const b = e.submitter;
+      const telefone = f.telefone.replace(/\D/g, '');
+      if (!f.nome.trim() || telefone.length < 10 || telefone.length > 13) { toast('Confira o nome e o telefone com DDD.'); return; }
+      if (b) b.disabled = true;
+      try {
+        S.leads.unshift(await S.banco.criarLead({ origem: 'manual', consentimento_em: null, nome: f.nome.trim(), telefone, email: f.email.trim(), imovel_codigo: f.imovel_codigo, dados: { canal: f.canal }, situacao: f.situacao, anotacoes: f.anotacoes.trim() }));
+        montarNav(); pintar(); sujo = false; janela.close(); toast('Atendimento cadastrado.');
+      } catch (err) { toast(err.message); if (b) b.disabled = false; }
+    });
   });
 }
 
@@ -893,7 +998,7 @@ async function iniciar() {
   // Ao voltar para a aba, busca o que a equipe mudou, sem mexer em formulário aberto.
   document.addEventListener('visibilitychange', async () => {
     if (document.hidden || !S.carregado || S.form || location.hash === '#/config') return;
-    try { await Promise.all([recarregar(), recarregarLeads()]); if (!S.form && location.hash !== '#/config') rota(); } catch (e) { /* tenta na próxima */ }
+    try { await Promise.all([recarregar(), recarregarLeads()]); if (!S.form && !S.ocupado && location.hash !== '#/config') rota(); } catch (e) { /* tenta na próxima */ }
   });
   await abrir();
 }

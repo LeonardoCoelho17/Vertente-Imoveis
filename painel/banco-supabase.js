@@ -54,6 +54,7 @@ export async function criarBanco({ url, chave }) {
 
     async leads() { return ok(await sb.from('leads').select('*').order('criado_em', { ascending: false }).limit(500)); },
     async atualizarLead(id, campos) { ok(await sb.from('leads').update(campos).eq('id', id)); },
+    async criarLead(lead) { return ok(await sb.from('leads').insert(lead).select().single()); },
     async excluirLead(id) { ok(await sb.from('leads').delete().eq('id', id)); },
 
     fotos: {

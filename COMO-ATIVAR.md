@@ -3,7 +3,7 @@
 O código está pronto para ligar. Faltam as contas, que são criadas por vocês. Confiram na hora se o plano escolhido é o gratuito.
 
 ## 1. Banco (Supabase)
-> **Situação em 29/12/2026:** projeto `vertente` criado (São Paulo, plano gratuito) e todos os passos feitos. **Não rode `01-estrutura.sql` de novo.** Para incluir mais alguém, repita os passos 4 e 5.
+> **Situação em 29/12/2026:** projeto `vertente` criado (São Paulo, plano gratuito) e todos os passos feitos. **Não rode `01-estrutura.sql` nem `03-atendimentos.sql` de novo.** Para incluir mais alguém, repita os passos 4 e 5.
 >
 > `SUPABASE_URL` = `https://rbhlhngoczgakuosktjd.supabase.co`
 >
@@ -12,7 +12,7 @@ O código está pronto para ligar. Faltam as contas, que são criadas por vocês
 > O Supabase mostra alertas "Security Definer" para `imoveis_publicos`, `config_publica`, `registrar_lead` e `e_da_equipe`. São intencionais: é por eles que o site lê só o que é público e envia contatos.
 
 1. Crie um projeto novo (região São Paulo).
-2. Em **SQL Editor**, cole e rode `supabase/01-estrutura.sql`.
+2. Em **SQL Editor**, cole e rode `supabase/01-estrutura.sql` e depois `supabase/03-atendimentos.sql`.
 3. Em **Authentication**, desligue o cadastro aberto de novos usuários.
 4. Em **Authentication > Users**, crie um login para cada pessoa.
 5. No **SQL Editor**, rode `supabase/02-primeiro-usuario.sql`, trocando o e-mail e o nome. Sem isso a pessoa entra, mas não vê nada.

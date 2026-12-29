@@ -37,7 +37,8 @@ export async function criarBanco() {
     excluirImovel: (c) => apagar('imoveis', c),
     salvarConfig: (c, v) => gravar('config', c, v),
     async leads() { return (await todos('leads')).sort((a, z) => z.criado_em.localeCompare(a.criado_em)); },
-    async atualizarLead(id, campos) { await gravar('leads', id, { ...(await ler('leads', id)), ...campos }); },
+    async atualizarLead(id, campos) { await gravar('leads', id, { ...(await ler('leads', id)), ...campos, movido_em: new Date().toISOString() }); },
+    async criarLead(lead) { const em = new Date().toISOString(); const l = { ...lead, id: crypto.randomUUID(), criado_em: em, movido_em: em }; await gravar('leads', l.id, l); return l; },
     excluirLead: (id) => apagar('leads', id),
     fotos: {
       async upload(blob, pasta) { const id = `${pasta}/${crypto.randomUUID()}`; await gravar('fotos', id, blob); urls.set(id, URL.createObjectURL(blob)); return id; },
